@@ -1,0 +1,12 @@
+# Fallback for hosts where the subdomain's document root cannot point at /public.
+# Best practice: set the subdomain document root to .../sitescanner/public instead.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(src|vendor|templates|storage|database|bin|_archive)(/|$) - [F,L]
+    RewriteRule ^(\.env.*|composer\.(json|lock)|README\.md)$ - [F,L]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<FilesMatch "^\.env">
+    Require all denied
+</FilesMatch>

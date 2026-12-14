@@ -1,0 +1,17 @@
+{% extends 'base.twig' %}
+{% block title %}Admin login — {{ app.name }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+<main class="wrap admin-login">
+    <form method="post" action="/admin/login" class="card stack">
+        <h1>Admin</h1>
+        {% if error %}<p class="alert alert--error">{{ error }}</p>{% endif %}
+        <input type="hidden" name="_token" value="{{ csrf }}">
+        <label class="field">
+            <span>Password</span>
+            <input type="password" name="password" required autocomplete="current-password" autofocus>
+        </label>
+        <button class="btn btn--primary" type="submit">Sign in</button>
+    </form>
+</main>
+{% endblock %}

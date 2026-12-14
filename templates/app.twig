@@ -1,0 +1,42 @@
+{% extends 'base.twig' %}
+{% block title %}{{ page.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+{% block meta %}
+    {% if page.noindex|default(false) %}<meta name="robots" content="noindex">{% endif %}
+    {% if app.url %}<link rel="canonical" href="{{ app.url }}{{ page.path == '/' ? '/' : page.path }}">{% endif %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ app.name }}">
+    <meta property="og:title" content="{{ page.title }}">
+    <meta property="og:description" content="{{ page.description }}">
+    {% if app.url %}<meta property="og:url" content="{{ app.url }}{{ page.path }}">{% endif %}
+    <meta name="twitter:card" content="summary">
+    <script type="module" src="/assets/app.js?v={{ app.asset_version }}"></script>
+{% endblock %}
+{% block body %}
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+    <div class="wrap topbar__inner">
+        <a href="/" class="brand" data-link>
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="currentColor"/><path d="M32 12l16 6v12c0 10-7 18-16 22-9-4-16-12-16-22V18z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M24 32l6 6 10-12" fill="none" stroke="#5eead4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>{{ app.name }}</span>
+        </a>
+        <nav class="topbar__nav">
+            <a href="/" data-link>Scan</a>
+            <a href="/about" data-link>How it works</a>
+            <a href="{{ app.company_url }}" rel="noopener" class="btn btn--ghost btn--sm">{{ app.company }}</a>
+        </nav>
+    </div>
+</header>
+<main id="main" class="wrap" tabindex="-1">
+    <noscript><div class="card notice">This tool needs JavaScript to run scans. Please enable it and reload.</div></noscript>
+    <div id="app" aria-live="polite"></div>
+</main>
+<footer class="footer">
+    <div class="wrap footer__inner">
+        <p>© {{ "now"|date("Y") }} <a href="{{ app.company_url }}" rel="noopener">{{ app.company }}</a>. Passive, non-intrusive checks only. A good score does not guarantee a site is secure.</p>
+        <p><a href="/about" data-link>Scanner info &amp; opt-out</a>{% if app.contact_email %} · <a href="mailto:{{ app.contact_email }}">{{ app.contact_email }}</a>{% endif %}</p>
+    </div>
+</footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="application/json" id="boot">{{ boot_json|raw }}</script>
+{% endblock %}

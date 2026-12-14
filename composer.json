@@ -1,0 +1,38 @@
+{
+    "name": "albatech/sitescanner",
+    "description": "AlbaTech SiteScanner - website security & health checker",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-json": "*",
+        "ext-libxml": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "twig/twig": "^3.10",
+        "vlucas/phpdotenv": "^5.6"
+    },
+    "suggest": {
+        "ext-intl": "Needed to scan internationalised (non-ASCII) domain names"
+    },
+    "autoload": {
+        "psr-4": {
+            "SiteScanner\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true,
+        "platform": {
+            "php": "8.1.0"
+        }
+    },
+    "scripts": {
+        "post-install-cmd": [
+            "@php -r \"if (!is_dir('storage/cache')) mkdir('storage/cache', 0775, true);\""
+        ]
+    }
+}

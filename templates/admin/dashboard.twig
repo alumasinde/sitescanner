@@ -1,0 +1,105 @@
+{% extends 'base.twig' %}
+{% block title %}Dashboard — {{ app.name }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block body_class %}admin{% endblock %}
+{% block body %}
+<header class="topbar">
+    <div class="wrap topbar__inner">
+        <a href="/admin" class="brand"><span>{{ app.name }} · Admin</span></a>
+        <nav class="topbar__nav">
+            <a href="/" target="_blank" rel="noopener">Open scanner</a>
+            <form method="post" action="/admin/logout"><input type="hidden" name="_token" value="{{ csrf }}"><button class="btn btn--ghost btn--sm">Log out</button></form>
+        </nav>
+    </div>
+</header>
+<main class="wrap stack-lg admin-main">
+    {% if flash %}<p class="alert">{{ flash }}</p>{% endif %}
+    {% if pending_migrations %}
+        <form method="post" action="/admin/migrate" class="alert row" style="align-items:center;justify-content:space-between">
+            <input type="hidden" name="_token" value="{{ csrf }}">
+            <span><strong>{{ pending_migrations|length }} pending database migration(s):</strong> {{ pending_migrations|join(', ') }}</span>
+            <button class="btn btn--primary btn--sm">Run migrations</button>
+        </form>
+    {% endif %}
+    <section class="stats">
+        <div class="stat card"><span class="stat__v">{{ stats.scans_24h }}</span><span class="stat__l">Scans (24 h)</span></div>
+        <div class="stat card"><span class="stat__v">{{ stats.scans_30d }}</span><span class="stat__l">Scans (30 days)</span></div>
+        <div class="stat card"><span class="stat__v">{{ stats.avg_score ?? '–' }}</span><span class="stat__l">Avg score (30 days)</span></div>
+        <div class="stat card stat--accent"><span class="stat__v">{{ stats.leads_new }}</span><span class="stat__l">New leads</span></div>
+    </section>
+
+    <section id="leads" class="card">
+        <h2>Leads <span class="muted">({{ stats.leads_total }})</span></h2>
+        <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>When (UTC)</th><th>Name</th><th>Contact</th><th>Website</th><th>Message</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for l in leads %}
+                <tr>
+                    <td class="nowrap">{{ l.created_at|date('j M H:i') }}</td>
+                    <td>{{ l.name }}</td>
+                    <td><a href="mailto:{{ l.email }}">{{ l.email }}</a>{% if l.phone %}<br><a href="tel:{{ l.phone|replace({' ': ''}) }}">{{ l.phone }}</a>{% endif %}</td>
+                    <td>{% if l.scan_id %}<a href="/r/{{ l.scan_id }}" target="_blank" rel="noopener">{{ l.host }}</a>{% else %}–{% endif %}</td>
+                    <td class="msg">{{ l.message|default('–') }}</td>
+                    <td>
+                        <form method="post" action="/admin/leads/{{ l.id }}" class="inline">
+                            <input type="hidden" name="_token" value="{{ csrf }}">
+                            <select name="status">
+                                {% for s in ['new','contacted','won','lost'] %}<option value="{{ s }}" {{ l.status == s ? 'selected' }}>{{ s|capitalize }}</option>{% endfor %}
+                            </select>
+                            <button class="btn btn--sm">Save</button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="muted">No leads yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Recent scans</h2>
+        <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>When (UTC)</th><th>Host</th><th>Grade</th><th>Score</th><th>Time</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for s in scans %}
+                <tr>
+                    <td class="nowrap">{{ s.created_at|date('j M H:i') }}</td>
+                    <td><a href="/r/{{ s.id }}" target="_blank" rel="noopener">{{ s.host }}</a></td>
+                    <td>{% if s.grade %}<span class="grade-chip grade-{{ s.grade|replace({'+': 'plus'})|lower }}">{{ s.grade }}</span>{% else %}–{% endif %}</td>
+                    <td>{{ s.score ?? '–' }}</td>
+                    <td>{{ s.duration_ms ? (s.duration_ms / 1000)|number_format(1) ~ ' s' : '–' }}</td>
+                    <td>{{ s.status }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="muted">No scans yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </section>
+
+    <section id="blocklist" class="card stack">
+        <h2>Opt-out list</h2>
+        <p class="muted">Domains whose owners asked not to be scanned. Blocks the domain and all its subdomains' scans.</p>
+        <form method="post" action="/admin/blocklist" class="row">
+            <input type="hidden" name="_token" value="{{ csrf }}">
+            <input name="host" placeholder="example.co.ke" required>
+            <input name="reason" placeholder="Reason (optional)">
+            <button class="btn btn--primary">Block</button>
+        </form>
+        <ul class="list">
+            {% for b in blocklist %}
+                <li><strong>{{ b.host }}</strong> <span class="muted">{{ b.reason }}</span>
+                    <form method="post" action="/admin/blocklist/remove" class="inline"><input type="hidden" name="_token" value="{{ csrf }}"><input type="hidden" name="host" value="{{ b.host }}"><button class="btn btn--sm btn--ghost">Remove</button></form>
+                </li>
+            {% else %}
+                <li class="muted">Empty.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</main>
+{% endblock %}
