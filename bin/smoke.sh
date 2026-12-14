@@ -10,9 +10,15 @@ trap 'rm -f "$JAR"' EXIT
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
 # Wait for the server to come up.
+up=false
 for _ in $(seq 1 30); do
-  curl -fsS -o /dev/null "$BASE/" && break || sleep 1
+  if curl -fsS -o /dev/null "$BASE/" 2>/dev/null; then
+    up=true
+    break
+  fi
+  sleep 1
 done
+$up || fail "server at $BASE did not respond after 30s"
 
 HOME_HTML="$(mktemp)"
 HEADERS="$(mktemp)"
@@ -60,8 +66,9 @@ TOKEN="$(grep -oE '"csrf"[[:space:]]*:[[:space:]]*"[a-f0-9]{64}"' "$HOME_HTML" |
 
 # SSRF guard: IPs and non-public targets are rejected before any fetch.
 for url in '127.0.0.1' '10.0.0.1' 'localhost' 'http://example.com:8080' 'ftp://example.com'; do
-  code="$(curl -sS -b "$JAR" -o /dev/null -w '%{http_code}' -X POST "$BASE/api/scans" -H "X-CSRF-Token: $TOKEN" --data-urlencode "url=$url")"
-  [ "$code" = "422" ] || fail "target '$url' returned $code, expected 422"
+  body="$(curl -sS -b "$JAR" -w $'\n%{http_code}' -X POST "$BASE/api/scans" -H "X-CSRF-Token: $TOKEN" --data-urlencode "url=$url")"
+  code="${body##*$'\n'}"
+  [ "$code" = "422" ] || fail "target '$url' returned $code, expected 422. Body: ${body%$'\n'*}"
 done
 
 echo "Smoke test passed against $BASE"

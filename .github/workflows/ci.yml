@@ -105,6 +105,7 @@ jobs:
       DB_DATABASE: sitescanner_smoke
       DB_USERNAME: root
       DB_PASSWORD: ci-root-pass
+      APP_KEY: ci-smoke-only-0123456789abcdef0123456789
       ADMIN_EMAIL: admin@example.com
     steps:
       - uses: actions/checkout@v4
@@ -126,3 +127,7 @@ jobs:
 
       - name: Smoke checks
         run: bash bin/smoke.sh
+
+      - name: Server log on failure
+        if: failure()
+        run: cat /tmp/server.log || true
