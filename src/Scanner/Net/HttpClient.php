@@ -223,10 +223,13 @@ final class HttpClient
             $buffers[$key] = ['body' => '', 'headers' => [], 'truncated' => false, 'max' => (int) $req['maxBytes']];
 
             $ch = curl_init($url);
-            $headers = array_merge([
+            // Request-specific headers replace defaults with the same name.
+            $custom = array_map(static fn (string $hdr): string => strtolower(trim(explode(':', $hdr, 2)[0])), $req['headers']);
+            $defaults = array_filter([
                 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'Accept-Language: en-KE,en;q=0.9',
-            ], $req['headers']);
+            ], static fn (string $hdr): bool => !in_array(strtolower(explode(':', $hdr, 2)[0]), $custom, true));
+            $headers = array_merge(array_values($defaults), $req['headers']);
             $opts = [
                 CURLOPT_CUSTOMREQUEST => $req['method'] === 'HEAD' ? null : $req['method'],
                 CURLOPT_NOBODY => $req['method'] === 'HEAD',

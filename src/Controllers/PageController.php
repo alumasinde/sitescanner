@@ -9,7 +9,9 @@ use SiteScanner\Http\Request;
 use SiteScanner\Http\Response;
 use SiteScanner\Http\Security;
 use SiteScanner\Scanner\ScanService;
+use SiteScanner\Support\CheckPages;
 use SiteScanner\Support\Config;
+use SiteScanner\Support\IndexNow;
 use SiteScanner\Support\Ulid;
 use SiteScanner\Support\View;
 
@@ -33,14 +35,14 @@ final class PageController
                 ['wrench', 'Plain-language fixes', 'Every issue explains why it matters and exactly how to fix it on cPanel, Nginx or Cloudflare.'],
             ],
             'checks' => [
-                ['SSL certificate', 'Trust, expiry date, hostname match, chain completeness, key strength and TLS 1.0–1.3 support.'],
-                ['Security headers', 'HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy and CORS.'],
-                ['Cookies', 'Secure, HttpOnly and SameSite flags on every cookie the homepage sets.'],
-                ['Email protection', 'SPF, DMARC, DKIM, MTA-STS and TLS-RPT, so attackers cannot spoof your address.'],
-                ['SEO & sharing', 'Title, meta description, H1, canonical, sitemap, robots.txt, Open Graph and structured data.'],
-                ['Speed', 'Time to first byte, gzip/brotli compression, HTTP/2 and total page weight.'],
-                ['Content safety', 'Mixed content, insecure forms, scripts without integrity checks and outdated jQuery.'],
-                ['Information leaks', 'Server and PHP version banners, error pages, directory listing and default pages.'],
+                ['SSL certificate', 'Trust, expiry date, hostname match, chain completeness, key strength and TLS 1.0–1.3 support.', '/check/ssl'],
+                ['Security headers', 'HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy and CORS.', '/check/security-headers'],
+                ['Cookies', 'Secure, HttpOnly and SameSite flags on every cookie the homepage sets.', '/check/cookies'],
+                ['Email protection', 'SPF, DMARC, DKIM, MTA-STS and TLS-RPT, so attackers cannot spoof your address.', '/check/dmarc'],
+                ['SEO & sharing', 'Title, meta description, H1, canonical, sitemap, robots.txt, Open Graph and structured data.', '/check/sitemap'],
+                ['Speed', 'Time to first byte, gzip/brotli compression, HTTP/2 and total page weight.', '/check/redirect'],
+                ['Content safety', 'Mixed content, insecure forms, scripts without integrity checks and outdated jQuery.', '/check/csp'],
+                ['Information leaks', 'Server and PHP version banners, error pages, directory listing and default pages.', '/check/security-headers'],
             ],
             'faq' => [
                 ['Is the website security check really free?', 'Yes. There is no sign-up, no card and no limit on which public website you check. Results for the same domain are cached for 10 minutes to keep the tool fast for everyone.'],
@@ -74,12 +76,77 @@ final class PageController
         ]);
     }
 
+    public function keywords(Request $request): Response
+    {
+        return $this->shell($request, [
+            'title' => 'Free Keyword Rank Checker & Competitor Keyword Tool — ' . Config::str('APP_NAME', 'AlbaTech SiteScanner'),
+            'description' => 'Find the keywords your website targets, see where you rank in search results, compare your keywords against competitors and check your indexing and crawl status. Free, no sign-up.',
+            'keywords' => true,
+        ]);
+    }
+
+    /** Focused landing pages: /check/ssl, /check/dmarc, ... one per search term. */
+    public function check(Request $request): Response
+    {
+        $slug = strtolower((string) ($request->params['slug'] ?? ''));
+        $page = CheckPages::get($slug);
+        if ($page === null) {
+            throw new NotFound();
+        }
+        $related = [];
+        foreach ($page['related'] as $rel) {
+            $p = CheckPages::get($rel);
+            if ($p !== null) {
+                $related[] = $p + ['slug' => $rel];
+            }
+        }
+        $base = rtrim(Config::str('APP_URL'), '/');
+        $jsonld = (string) json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $base . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Free checks', 'item' => $base . '/'],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => $page['h1']],
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $html = View::render('check.twig', [
+            'check' => $page,
+            'slug' => $slug,
+            'related' => $related,
+            'jsonld' => $jsonld,
+        ]);
+        return Response::html($html, 200, ['Cache-Control' => 'public, max-age=3600']);
+    }
+
+    /** Serves the IndexNow verification key file at /{key}.txt. */
+    public function indexNowKey(Request $request): Response
+    {
+        $key = IndexNow::key();
+        $given = (string) ($request->params['key'] ?? '');
+        if ($key === '' || !hash_equals($key, $given)) {
+            throw new NotFound();
+        }
+        return new Response($key, 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store']);
+    }
+
     public function sitemap(): Response
     {
         $base = rtrim(Config::str('APP_URL', ''), '/');
+        // Content templates drive the rendered pages; their newest mtime is an
+        // honest lastmod for every URL.
+        $mtimes = array_filter(array_map(
+            fn (string $f) => @filemtime(Config::root('templates/' . $f)) ?: 0,
+            ['partials/landing.twig', 'partials/keywords.twig', 'partials/about.twig', 'app.twig']
+        ));
+        $lastmod = gmdate('Y-m-d', $mtimes !== [] ? max($mtimes) : time());
+        $pages = ['/' => 'weekly', '/keywords' => 'weekly', '/about' => 'monthly'];
+        foreach (CheckPages::paths() as $p) {
+            $pages[$p] = 'monthly';
+        }
         $urls = [];
-        foreach (['/' => 'weekly', '/about' => 'monthly'] as $path => $freq) {
-            $urls[] = '  <url><loc>' . htmlspecialchars($base . $path, ENT_XML1) . "</loc><changefreq>$freq</changefreq></url>";
+        foreach ($pages as $path => $freq) {
+            $urls[] = '  <url><loc>' . htmlspecialchars($base . $path, ENT_XML1) . "</loc><lastmod>$lastmod</lastmod><changefreq>$freq</changefreq></url>";
         }
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
             . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n"
@@ -141,7 +208,7 @@ final class PageController
                 ], $landing['faq']),
             ],
         ];
-        return (string) json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return (string) json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     }
 
     /** @param array<string,mixed> $page */
@@ -166,6 +233,10 @@ final class PageController
             'page' => $page + ['path' => $request->path],
             'boot_json' => $json,
         ]);
-        return Response::html($html, 200, ['Cache-Control' => 'no-store']);
+        $headers = ['Cache-Control' => 'no-store'];
+        if (!empty($page['noindex'])) {
+            $headers['X-Robots-Tag'] = 'noindex';
+        }
+        return Response::html($html, 200, $headers);
     }
 }

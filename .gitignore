@@ -1,5 +1,7 @@
 /vendor/
 /.env
+/.env.*
+!/.env.example
 /storage/cache/*
 !/storage/cache/.gitkeep
 /storage/logs/*

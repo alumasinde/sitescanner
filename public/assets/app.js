@@ -146,6 +146,7 @@ function rememberScan(scan) {
 const routes = [
   [/^\/$/, () => HomeView()],
   [/^\/about\/?$/, () => AboutView()],
+  [/^\/keywords\/?$/, () => KeywordsView()],
   [/^\/r\/([0-9A-HJKMNP-TV-Z]{26})\/?$/i, (m) => ReportView(m[1].toUpperCase())],
 ];
 
@@ -172,6 +173,10 @@ function render() {
     const active = a.getAttribute('href') === path || (a.getAttribute('href') === '/' && path.startsWith('/r/'));
     if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  // GA4 (when configured): this is a SPA, so count every view, not just page loads.
+  if (typeof window.gtag === 'function') {
+    window.gtag('event', 'page_view', { page_path: path, page_title: document.title });
+  }
   window.scrollTo({ top: 0 });
 }
 
@@ -209,7 +214,9 @@ function HomeView() {
   document.title = `Free Website Security & SEO Checker — ${boot.appName}`;
   let token = '';
   let widgetId = null;
-  const prefill = new URLSearchParams(location.search).get('url') || '';
+  const params = new URLSearchParams(location.search);
+  const prefill = params.get('url') || '';
+  const autorun = params.get('run') === '1';
 
   const input = h('input', {
     type: 'text', name: 'url', inputmode: 'url', autocomplete: 'url', spellcheck: 'false', autocapitalize: 'off',
@@ -243,13 +250,14 @@ function HomeView() {
   const recent = store.get('ss_recent', []);
   const landing = boot.landing || {};
   const features = landing.features || [];
+  const form = h('form', { class: 'scanbox', onsubmit: submit, novalidate: true }, icon('search', 'scanbox__icon'), input, button);
 
   const el = h('div', { class: 'view' },
     h('section', { class: 'hero' },
       h('p', { class: 'eyebrow' }, 'Free · No sign-up · ~15 seconds'),
       h('h1', null, 'Is your website ', h('span', null, 'secure, fast and easy to find'), '?'),
       h('p', { class: 'hero__lead' }, 'Run a free website security check and SEO scan of your SSL certificate, security headers, email protection and speed. You get a clear grade and step-by-step fixes.'),
-      h('form', { class: 'scanbox', onsubmit: submit, novalidate: true }, icon('search', 'scanbox__icon'), input, button),
+      form,
       error,
       turnstileBox,
       recent.length ? h('div', { class: 'recent' },
@@ -260,12 +268,21 @@ function HomeView() {
             r.host))))) : null),
     h('section', { class: 'features', 'aria-label': 'What the free website checker tests' }, features.map(([ic, title, text]) => h('div', { class: 'card feature' },
       h('div', { class: 'feature__icon' }, icon(ic)), h('h3', null, title), h('p', null, text)))),
+    h('section', { class: 'tools', 'aria-label': 'More free tools' },
+      h('a', { class: 'card tool', href: '/keywords', 'data-link': true },
+        h('span', { class: 'tool__icon' }, icon('search')),
+        h('span', { class: 'tool__body' },
+          h('strong', null, 'Free keyword rank checker'),
+          h('span', null, 'Find the keywords your page targets, where it ranks, the topics competitors cover that you do not, and whether search engines can index it.')),
+        h('span', { class: 'tool__go' }, 'Try it →'))),
     (landing.checks || []).length ? h('section', { class: 'checks' },
       h('h2', null, 'Everything the free website check covers'),
       h('p', { class: 'muted checks__lead' }, 'One address in, 60+ tests run. Here is what gets examined on every scan:'),
-      h('ul', { class: 'checks__grid' }, landing.checks.map(([title, text]) => h('li', null,
+      h('ul', { class: 'checks__grid' }, landing.checks.map(([title, text, link]) => h('li', null,
         h('span', { class: 'checks__icon' }, icon('check')),
-        h('div', null, h('strong', null, title), h('p', null, text)))))) : null,
+        h('div', null,
+          h('strong', null, link ? h('a', { href: link }, title) : title),
+          h('p', null, text)))))) : null,
     (landing.faq || []).length ? h('section', { class: 'faq' },
       h('h2', null, 'Frequently asked questions'),
       landing.faq.map(([q, a]) => h('details', { class: 'faq__item' },
@@ -282,7 +299,11 @@ function HomeView() {
       });
     });
   }
-  requestAnimationFrame(() => { if (!prefill) input.focus({ preventScroll: true }); });
+  requestAnimationFrame(() => {
+    // /?url=x&run=1 comes from the /check/* landing pages: start immediately.
+    if (autorun && prefill && !boot.turnstileSiteKey) { form.requestSubmit(); return; }
+    if (!prefill) input.focus({ preventScroll: true });
+  });
   return { el, destroy() { if (window.turnstile && widgetId !== null) window.turnstile.remove(widgetId); } };
 }
 
@@ -868,6 +889,208 @@ function AboutView() {
         contact ? [h('a', { href: `mailto:${contact}?subject=SiteScanner%20opt-out` }, 'email us'), ' from an address at that domain and we will block it.'] : 'contact us and we will block it.'),
       h('p', null, h('a', { class: 'btn btn--primary', href: '/', 'data-link': true }, 'Scan a website'))),
   };
+}
+
+/* ------------------------------------------------------------------ Keywords */
+
+function KeywordsView() {
+  document.title = `Free Keyword Rank Checker — ${boot.appName}`;
+  let token = '';
+  let widgetId = null;
+  const params = new URLSearchParams(location.search);
+  const prefill = params.get('url') || '';
+  const autorun = params.get('run') === '1';
+  const input = h('input', {
+    type: 'text', name: 'url', inputmode: 'url', autocomplete: 'url', spellcheck: 'false', autocapitalize: 'off',
+    placeholder: 'yourbusiness.co.ke', 'aria-label': 'Website address', required: true, value: prefill,
+  });
+  const button = h('button', { class: 'btn btn--primary', type: 'submit' }, icon('search'), 'Find keywords');
+  const error = h('p', { class: 'form-error', role: 'alert' });
+  const turnstileBox = h('div', { class: 'turnstile' });
+  const out = h('div', { class: 'stack-lg', style: 'margin-top:34px' });
+
+  async function submit(e) {
+    e.preventDefault();
+    error.textContent = '';
+    const url = input.value.trim();
+    if (!url) { error.textContent = 'Enter a website address, for example yourbusiness.co.ke'; input.focus(); return; }
+    if (boot.turnstileSiteKey && !token) { error.textContent = 'Please complete the "I am human" check below.'; return; }
+    button.disabled = true;
+    button.replaceChildren(icon('loader', 'spin'), 'Analyzing…');
+    out.replaceChildren(h('p', { class: 'muted', style: 'text-align:center' },
+      'Reading the page, checking search results and comparing competitors. This takes up to 30 seconds.'));
+    try {
+      const data = await api('POST', '/api/keywords', { url, turnstile: token });
+      out.replaceChildren(kwResults(data));
+    } catch (err) {
+      error.textContent = err.message;
+      out.replaceChildren();
+    }
+    // Turnstile tokens are single-use: get a fresh one for the next check.
+    if (window.turnstile && widgetId !== null) { window.turnstile.reset(widgetId); token = ''; }
+    button.disabled = false;
+    button.replaceChildren(icon('search'), 'Find keywords');
+  }
+
+  const form = h('form', { class: 'scanbox', onsubmit: submit },
+    h('span', { class: 'scanbox__icon' }, icon('search')), input, button);
+
+  const el = h('div', { class: 'view stack' },
+    h('section', { class: 'hero' },
+      h('h1', null, 'Keyword ', h('span', null, 'rank checker')),
+      h('p', { class: 'hero__lead' }, 'Find the keywords your page targets, where it ranks for them, which keywords your competitors use, and whether search engines can crawl and index it.'),
+      form, error, turnstileBox),
+    out);
+
+  if (boot.turnstileSiteKey) {
+    loadTurnstile().then((ts) => {
+      if (!ts || !turnstileBox.isConnected) return;
+      widgetId = ts.render(turnstileBox, {
+        sitekey: boot.turnstileSiteKey,
+        callback: (t) => { token = t; },
+        'expired-callback': () => { token = ''; },
+      });
+    });
+  }
+  // /keywords?url=x&run=1 comes from the /check/* landing pages: start it.
+  if (autorun && prefill && !boot.turnstileSiteKey) {
+    requestAnimationFrame(() => form.requestSubmit());
+  }
+  return { el, destroy() { if (window.turnstile && widgetId !== null) window.turnstile.remove(widgetId); } };
+}
+
+function kwPos(k) {
+  if (k.noData) return h('span', { class: 'kw-pos kw-pos--na' }, 'no data');
+  const n = k.checked || (k.results || []).length || 10;
+  return k.position ? h('span', { class: 'kw-pos' }, '#' + k.position) : h('span', { class: 'kw-pos kw-pos--none' }, `not in top ${n}`);
+}
+
+function kwResults(d) {
+  const ix = d.indexing || {};
+  const engine = { brave: 'Brave Search', duckduckgo: 'DuckDuckGo' }[d.engine] || 'Bing';
+  const serpDown = (d.serp?.total ?? 0) > 0 && (d.serp?.ok ?? 0) === 0;
+
+  const stats = h('div', { class: 'kw-stats' },
+    h('div', { class: 'card kw-stat' }, h('span', { class: 'muted' }, 'Indexable'),
+      h('b', { style: 'color:' + (ix.indexable ? 'var(--pass)' : 'var(--critical)') }, ix.indexable ? 'Yes' : 'No'),
+      ix.blockers?.length ? h('small', { class: 'muted' }, ix.blockers.join('; ')) : null),
+    h('div', { class: 'card kw-stat' }, h('span', { class: 'muted' }, 'Page status'), h('b', null, ix.status || '?'), h('small', { class: 'muted' }, d.ms ? d.ms + ' ms' : '')),
+    h('div', { class: 'card kw-stat' }, h('span', { class: 'muted' }, 'Pages in sitemap'), h('b', null, ix.sitemap?.urlCount ?? (ix.sitemap?.found ? '?' : '0')), h('small', { class: 'muted' }, ix.sitemap?.found ? 'sitemap.xml found' : 'no sitemap')),
+    h('div', { class: 'card kw-stat' }, h('span', { class: 'muted' }, 'Pages in search'), h('b', null, ix.siteResults ? ix.siteResults.count : '?'), h('small', { class: 'muted' }, ix.siteResults ? `site:${d.host} results` : 'engine returned nothing')),
+    h('div', { class: 'card kw-stat' }, h('span', { class: 'muted' }, 'Content length'), h('b', null, d.wordCount ?? 0), h('small', { class: 'muted' }, 'words')));
+
+  const banner = serpDown ? h('div', { class: 'card kw-note' },
+    h('strong', null, 'Live ranking data unavailable'),
+    h('p', { class: 'muted' }, `${engine} and the fallback engine returned no results this time (usually a temporary limit). Try again in a few minutes. Your keyword targeting and indexing data below is still accurate.`)) : null;
+
+  const recs = d.recommendations || [];
+  const recCard = recs.length ? h('div', { class: 'card' },
+    h('h2', null, 'What to do next'),
+    h('p', { class: 'muted' }, 'Most important first.'),
+    h('ol', { class: 'kw-recs' }, recs.map((r) => h('li', null,
+      h('span', { class: `pill pill--${r.priority === 'high' ? 'high' : r.priority === 'medium' ? 'medium' : 'low'}` }, r.priority),
+      ' ', h('strong', null, r.title),
+      h('p', { class: 'muted' }, r.detail))))) : null;
+
+  const rows = (d.yourKeywords || []).map((k) => h('tr', null,
+    h('td', null, h('strong', null, k.keyword),
+      k.query && k.query !== k.keyword ? h('small', { class: 'muted', style: 'display:block' }, `searched as "${k.query}"`) : null),
+    h('td', null, (k.in || []).map((s) => h('span', { class: 'kw-src' }, s))),
+    h('td', null, kwPos(k)),
+    h('td', { class: 'muted' }, k.page ? k.page.replace(/^https?:\/\//, '').slice(0, 60) : '')));
+
+  const yours = h('div', { class: 'card' },
+    h('h2', null, serpDown ? 'Your top keywords' : `Your top keywords vs ${engine} results`),
+    h('p', { class: 'muted' }, serpDown
+      ? 'What your page targets (title, meta, headings, content), scored by prominence.'
+      : 'What your page targets (title, meta, headings, content) and where it appears in the results.'),
+    h('table', { class: 'kwt' },
+      h('thead', null, h('tr', null, h('th', null, 'Keyword'), h('th', null, 'Found in'), h('th', null, 'Your position'), h('th', null, 'Ranking page'))),
+      h('tbody', null, rows)));
+
+  const rivals = (d.competitors || []).slice(0, 8);
+  const rivalCard = !serpDown && rivals.length ? h('div', { class: 'card' },
+    h('h2', null, 'Who ranks for your phrases'),
+    h('p', { class: 'muted' }, 'Businesses that appear for the phrases you target (search engines, social networks, big platforms and government sites are left out).'),
+    h('table', { class: 'kwt' },
+      h('thead', null, h('tr', null, h('th', null, 'Website'), h('th', null, 'Ranks for'), h('th', null, 'Best position'))),
+      h('tbody', null, rivals.map((c) => h('tr', null,
+        h('td', null, h('strong', null, c.host)),
+        h('td', null, (c.keywords || []).map((kw) => h('span', { class: 'kw-src' }, kw))),
+        h('td', null, c.best ? h('span', { class: 'kw-pos' }, '#' + c.best) : '—')))))) : null;
+
+  const compRows = (d.competitorKeywords || []).map((k) => h('tr', null,
+    h('td', null, h('strong', null, k.keyword)),
+    h('td', null, (k.usedBy || []).map((u) => h('span', { class: 'kw-src' }, u))),
+    h('td', null, k.best ? h('span', { class: 'kw-pos' }, '#' + k.best) : h('span', { class: 'muted' }, '—'))));
+  const comp = compRows.length ? h('div', { class: 'card' },
+    h('h2', null, 'Topics your competitors cover — and you don\'t'),
+    h('p', { class: 'muted' }, 'Phrases from the titles and headings of pages that rank for your keywords, which your page never mentions. Add the ones that match what you offer.'),
+    h('table', { class: 'kwt' },
+      h('thead', null, h('tr', null, h('th', null, 'Keyword'), h('th', null, 'Used by'), h('th', null, 'Their best position'))),
+      h('tbody', null, compRows))) : null;
+
+  const serps = serpDown ? [] : (d.yourKeywords || []).map((k) => h('details', { class: 'finding' },
+    h('summary', null,
+      h('span', { class: 'finding__title' }, k.query || k.keyword),
+      h('span', { class: 'finding__cat' }, (k.results || []).length + ' results'),
+      kwPos(k),
+      h('span', { class: 'finding__chev' }, icon('chevron'))),
+    h('ol', { class: 'serp' }, (k.results || []).slice(0, 10).map((r) => h('li', { class: Domain_sameSite(r.host, d.host) ? 'yours' : '' },
+      h('span', { class: 'pos' }, r.position), ' ', r.title, h('span', { class: 'host' }, r.url))))));
+
+  const serpCard = serps.length ? h('div', { class: 'card' },
+    h('h2', null, `What ${engine} shows for each keyword`),
+    h('p', { class: 'muted' }, 'Top results per keyword. Your page is highlighted when it appears.'),
+    h('div', { class: 'findings' }, serps)) : null;
+
+  const note = ['bing', 'duckduckgo'].includes(d.engine) ? h('p', { class: 'muted', style: 'text-align:center' },
+    'Live positions come from ' + engine + ' result pages and can occasionally miss a result.') : null;
+
+  const checkedAt = d.generatedAt ? new Date(d.generatedAt) : new Date();
+  const actions = h('div', { class: 'report__actions' },
+    h('button', { class: 'btn btn--sm', type: 'button', onclick: () => downloadKeywordJson(d) }, icon('copy'), 'Download JSON'),
+    h('button', { class: 'btn btn--sm', type: 'button', onclick: () => printKeywordReport(d) }, icon('printer'), 'Save PDF'));
+
+  return h('div', { class: 'stack-lg kw-report' },
+    h('div', { style: 'text-align:center' },
+      h('h2', null, d.host),
+      h('p', { class: 'muted' }, `Keyword report · checked ${checkedAt.toLocaleString()}${d.cached ? ' (cached)' : ''} · results from ${engine}`),
+      actions),
+    stats, banner, recCard, yours, rivalCard, comp, serpCard, note);
+}
+
+function kwFileName(d, ext) {
+  const day = (d.generatedAt ? new Date(d.generatedAt) : new Date()).toISOString().slice(0, 10);
+  return `keywords-${d.host}-${day}.${ext}`;
+}
+
+function downloadKeywordJson(d) {
+  const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: kwFileName(d, 'json') });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function printKeywordReport(d) {
+  // Browsers use the page title as the suggested PDF file name.
+  const title = document.title;
+  document.title = kwFileName(d, 'pdf').replace(/\.pdf$/, '');
+  document.body.classList.add('printing-keywords');
+  const restore = () => {
+    document.title = title;
+    document.body.classList.remove('printing-keywords');
+    window.removeEventListener('afterprint', restore);
+  };
+  window.addEventListener('afterprint', restore);
+  window.print();
+  setTimeout(restore, 1000);
+}
+
+function Domain_sameSite(a, b) {
+  return a === b || a.endsWith('.' + b) || b.endsWith('.' + a);
 }
 
 function NotFoundView() {

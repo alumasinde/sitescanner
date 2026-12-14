@@ -16,4 +16,11 @@ $b = Database::run(
 )->rowCount();
 // Raw observations are only needed until the report is built.
 $c = Database::run("UPDATE scan_steps s JOIN scans x ON x.id = s.scan_id SET s.data = NULL WHERE x.status = 'done' AND x.created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY AND s.data IS NOT NULL")->rowCount();
-echo "Removed {$a} rate-limit rows, {$b} old scans; trimmed {$c} step payloads.\n";
+// Keyword-tool cache files (30-minute TTL) are never needed after a day.
+$d = 0;
+foreach (glob(Config::root('storage/cache/keywords') . '/*.json') ?: [] as $file) {
+    if (filemtime($file) < time() - 86400 && @unlink($file)) {
+        $d++;
+    }
+}
+echo "Removed {$a} rate-limit rows, {$b} old scans, {$d} keyword cache files; trimmed {$c} step payloads.\n";

@@ -23,18 +23,18 @@ final class LeadController
             return Response::error('Your session expired. Refresh the page and try again.', 419, 'csrf');
         }
         // Honeypot: real people never fill this hidden field.
-        if (trim((string) $request->input('website', '')) !== '') {
+        if (trim($request->str('website')) !== '') {
             return Response::ok(['received' => true]);
         }
         if (!RateLimiter::hit('lead:ip:' . $request->ipHash(), 5, 3600)) {
             return Response::error('Too many requests. Please try again later or contact us directly.', 429, 'rate_limited');
         }
 
-        $name = trim(mb_substr((string) $request->input('name', ''), 0, 120));
-        $email = trim(mb_substr((string) $request->input('email', ''), 0, 190));
-        $phone = trim(mb_substr((string) $request->input('phone', ''), 0, 40));
-        $message = trim(mb_substr((string) $request->input('message', ''), 0, 3000));
-        $scanId = strtoupper((string) $request->input('scan_id', ''));
+        $name = trim(mb_substr($request->str('name'), 0, 120));
+        $email = trim(mb_substr($request->str('email'), 0, 190));
+        $phone = trim(mb_substr($request->str('phone'), 0, 40));
+        $message = trim(mb_substr($request->str('message'), 0, 3000));
+        $scanId = strtoupper($request->str('scan_id'));
 
         $errors = [];
         if (mb_strlen($name) < 2) {

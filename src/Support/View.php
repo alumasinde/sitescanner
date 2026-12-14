@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SiteScanner\Support;
 
+use SiteScanner\Http\Security;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 
@@ -21,6 +22,9 @@ final class View
                 'autoescape' => 'html',
                 'strict_variables' => false,
                 'debug' => Config::isDebug(),
+                // Recompile when a template file changes, so uploads over FTP take effect
+                // without clearing storage/cache/twig by hand.
+                'auto_reload' => true,
             ]);
             self::$twig->addGlobal('app', [
                 'name' => Config::str('APP_NAME', 'AlbaTech SiteScanner'),
@@ -30,6 +34,12 @@ final class View
                 'contact_email' => Config::str('CONTACT_EMAIL', ''),
                 'whatsapp' => Config::str('CONTACT_WHATSAPP', ''),
                 'asset_version' => Config::str('ASSET_VERSION', '1'),
+                'csp_nonce' => Security::cspNonce(),
+                'seo' => [
+                    'gsc' => Settings::get('GSC_VERIFICATION'),
+                    'ga4' => Settings::get('GA4_MEASUREMENT_ID'),
+                    'gtm' => Settings::get('GTM_CONTAINER_ID'),
+                ],
             ]);
         }
         return self::$twig;

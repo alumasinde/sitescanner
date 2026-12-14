@@ -28,32 +28,42 @@
         </form>
     </section>
     <section class="features" aria-label="What the free website checker tests">
-        {% for icon, title, text in page.landing.features %}
+        {% for f in page.landing.features %}
         <div class="card feature">
-            <div class="feature__icon">{{ i.icon(icon) }}</div>
-            <h3>{{ title }}</h3>
-            <p>{{ text }}</p>
+            <div class="feature__icon">{{ i.icon(f[0]) }}</div>
+            <h3>{{ f[1] }}</h3>
+            <p>{{ f[2] }}</p>
         </div>
         {% endfor %}
+    </section>
+    <section class="tools" aria-label="More free tools">
+        <a class="card tool" href="/keywords">
+            <span class="tool__icon">{{ i.icon('search') }}</span>
+            <span class="tool__body">
+                <strong>Free keyword rank checker</strong>
+                <span>Find the keywords your page targets, where it ranks, the topics competitors cover that you do not, and whether search engines can index it.</span>
+            </span>
+            <span class="tool__go">Try it →</span>
+        </a>
     </section>
     <section class="checks">
         <h2>Everything the free website check covers</h2>
         <p class="muted checks__lead">One address in, 60+ tests run. Here is what gets examined on every scan:</p>
         <ul class="checks__grid">
-            {% for title, text in page.landing.checks %}
+            {% for c in page.landing.checks %}
             <li>
                 <span class="checks__icon">{{ i.icon('check') }}</span>
-                <div><strong>{{ title }}</strong><p>{{ text }}</p></div>
+                <div><strong>{% if c[2] %}<a href="{{ c[2] }}">{{ c[0] }}</a>{% else %}{{ c[0] }}{% endif %}</strong><p>{{ c[1] }}</p></div>
             </li>
             {% endfor %}
         </ul>
     </section>
     <section class="faq">
         <h2>Frequently asked questions</h2>
-        {% for q, a in page.landing.faq %}
+        {% for item in page.landing.faq %}
         <details class="faq__item">
-            <summary>{{ q }}<span class="faq__chev">{{ i.icon('chevron') }}</span></summary>
-            <p>{{ a }}</p>
+            <summary>{{ item[0] }}<span class="faq__chev">{{ i.icon('chevron') }}</span></summary>
+            <p>{{ item[1] }}</p>
         </details>
         {% endfor %}
     </section>

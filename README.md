@@ -16,6 +16,14 @@ Enter a domain and the tool checks:
 
 Every issue comes with **why it matters** and **how to fix it**. The fixes include copy-paste snippets for `.htaccess`, cPanel, Nginx and Cloudflare. The report is scored A+ to F. Each report gets a shareable link (`/r/{id}`), can be saved as a PDF, and has a "Get a free quote" form that captures leads.
 
+## Keyword tool (`/keywords`)
+
+Enter a page and the tool extracts the keywords it targets, checks where the site ranks for the top 10, compares the pages that outrank it, and reports indexing blockers (noindex, robots.txt, non-200 status) and sitemap size.
+
+- **Search results source**: set `BRAVE_SEARCH_API_KEY` for an official API. Without a key it reads Bing / DuckDuckGo result pages, which throttle busy server IPs, so results can come back empty. Google is not supported: its Custom Search JSON API is closed to new customers and is switched off on 1 January 2027.
+- **Abuse limits**: `RATE_LIMIT_KEYWORDS_PER_HOUR` per visitor, `RATE_LIMIT_KEYWORDS_GLOBAL_PER_HOUR` for the whole site, the opt-out blocklist, and Turnstile when it is configured.
+- Results are cached per domain for 30 minutes in `storage/cache/keywords/`; the daily cleanup cron removes old files.
+
 ## Stack
 
 | Layer | Choice |

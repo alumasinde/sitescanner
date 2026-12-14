@@ -11,6 +11,7 @@ use SiteScanner\Scanner\InvalidTarget;
 use SiteScanner\Scanner\ScanService;
 use SiteScanner\Support\Config;
 use SiteScanner\Support\RateLimiter;
+use SiteScanner\Support\Turnstile;
 use SiteScanner\Support\Ulid;
 
 final class ScanController
@@ -27,12 +28,10 @@ final class ScanController
         if (!Security::verifyApi($request)) {
             return Response::error('Your session expired. Refresh the page and try again.', 419, 'csrf');
         }
-        $url = trim((string) $request->input('url', ''));
+        $url = trim($request->str('url'));
 
-        if (($secret = Config::str('TURNSTILE_SECRET_KEY')) !== '') {
-            if (!self::verifyTurnstile($secret, (string) $request->input('turnstile', ''), $request->ip())) {
-                return Response::error('Please complete the "I am human" check.', 422, 'captcha');
-            }
+        if (Turnstile::enabled() && !Turnstile::verify($request->str('turnstile'), $request->ip())) {
+            return Response::error('Please complete the "I am human" check.', 422, 'captcha');
         }
 
         $perHour = Config::int('RATE_LIMIT_SCANS_PER_HOUR', 10);
@@ -95,23 +94,5 @@ final class ScanController
             return Response::error('Scan not found.', 404, 'not_found');
         }
         return Response::ok($scan);
-    }
-
-    private static function verifyTurnstile(string $secret, string $token, string $ip): bool
-    {
-        if ($token === '') {
-            return false;
-        }
-        $ch = curl_init('https://challenges.cloudflare.com/turnstile/v0/siteverify');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => http_build_query(['secret' => $secret, 'response' => $token, 'remoteip' => $ip]),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 8,
-        ]);
-        $body = curl_exec($ch);
-        curl_close($ch);
-        $data = is_string($body) ? json_decode($body, true) : null;
-        return is_array($data) && ($data['success'] ?? false) === true;
     }
 }

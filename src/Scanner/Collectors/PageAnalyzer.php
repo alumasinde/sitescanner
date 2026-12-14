@@ -289,4 +289,35 @@ final class PageAnalyzer
         $converted = @mb_convert_encoding($html, 'UTF-8', 'Windows-1252');
         return is_string($converted) ? $converted : $html;
     }
+
+    /**
+     * True when robots directives (meta robots content or X-Robots-Tag values)
+     * tell Google not to index the page. Token-based, so values such as
+     * "max-image-preview:none" are not mistaken for "none", and user-agent
+     * scoped X-Robots-Tag values ("otherbot: noindex") only count for Google/Bing.
+     */
+    public static function hasNoindex(?string ...$values): bool
+    {
+        $valueDirectives = ['max-snippet', 'max-image-preview', 'max-video-preview', 'unavailable_after'];
+        foreach ($values as $value) {
+            $agent = null;
+            foreach (explode(',', strtolower((string) $value)) as $token) {
+                $token = trim($token);
+                if ($token === '') {
+                    continue;
+                }
+                if (preg_match('/^([a-z0-9_*-]+)\s*:\s*(.*)$/', $token, $m) && !in_array($m[1], $valueDirectives, true)) {
+                    $agent = $m[1];
+                    $token = trim($m[2]);
+                }
+                if ($agent !== null && !in_array($agent, ['googlebot', 'bingbot', '*'], true)) {
+                    continue;
+                }
+                if (in_array($token, ['noindex', 'none'], true)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 }

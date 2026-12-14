@@ -1,0 +1,52 @@
+{% extends 'admin/layout.twig' %}
+{% block title %}SEO & Analytics — {{ app.name }}{% endblock %}
+{% block heading %}SEO & Analytics{% endblock %}
+{% block content %}
+    {% if pending_migrations %}
+        <form method="post" action="/admin/migrate" class="alert row" style="align-items:center;justify-content:space-between">
+            <input type="hidden" name="_token" value="{{ csrf }}">
+            <span><strong>{{ pending_migrations|length }} pending database migration(s):</strong> {{ pending_migrations|join(', ') }} — settings need the <code>settings</code> table.</span>
+            <button class="btn btn--primary btn--sm">Run migrations</button>
+        </form>
+    {% endif %}
+
+    <form method="post" action="/admin/seo" class="card stack">
+        <input type="hidden" name="_token" value="{{ csrf }}">
+        <input type="hidden" name="action" value="save">
+        <h2>Search engine verification</h2>
+        <div class="field">
+            <label for="gsc">Google Search Console token</label>
+            <input id="gsc" name="GSC_VERIFICATION" value="{{ seo.GSC_VERIFICATION }}" placeholder="abc123xyz..." spellcheck="false">
+            <p class="muted">In <a href="https://search.google.com/search-console" target="_blank" rel="noopener">Search Console</a>: add the property {{ app.url }}, pick the <em>HTML tag</em> method and paste only the <code>content</code> value here. It is injected as a meta tag on every public page — keep it set and verification stays permanent.</p>
+        </div>
+
+        <h2>Analytics</h2>
+        <div class="field">
+            <label for="ga4">GA4 measurement ID</label>
+            <input id="ga4" name="GA4_MEASUREMENT_ID" value="{{ seo.GA4_MEASUREMENT_ID }}" placeholder="G-XXXXXXXXXX" spellcheck="false">
+            <p class="muted">Google Analytics 4 → Admin → Data streams → your stream. Page views are tracked on every screen of the app (not just first load), IPs are anonymised, and the strict CSP is relaxed automatically.</p>
+        </div>
+        <div class="field">
+            <label for="gtm">GTM container ID <span class="muted">(optional)</span></label>
+            <input id="gtm" name="GTM_CONTAINER_ID" value="{{ seo.GTM_CONTAINER_ID }}" placeholder="GTM-XXXXXXX" spellcheck="false">
+            <p class="muted">Only if you manage tags in Google Tag Manager. If GTM loads GA4, leave the field above empty so hits are not counted twice.</p>
+        </div>
+        <div><button class="btn btn--primary">Save settings</button></div>
+    </form>
+
+    <section class="card stack">
+        <h2>Indexing</h2>
+        <p class="muted">Sitemap is live at <a href="{{ app.url }}/sitemap.xml" target="_blank" rel="noopener">{{ app.url }}/sitemap.xml</a> and linked from robots.txt. Submit it once in Search Console; Google re-reads it on its own schedule after that.</p>
+        <p class="muted"><strong>IndexNow</strong> pushes the URLs to Bing, Yandex and partner engines so they crawl sooner. The key file is served automatically{% if indexnow.key_url %} at <code>{{ indexnow.key_url }}</code>{% endif %}.</p>
+        {% if indexnow.urls %}
+        <ul class="muted" style="margin:0;padding-left:20px">
+            {% for u in indexnow.urls %}<li><code>{{ u }}</code></li>{% endfor %}
+        </ul>
+        {% endif %}
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+            <form method="post" action="/admin/seo"><input type="hidden" name="_token" value="{{ csrf }}"><input type="hidden" name="action" value="ping"><button class="btn btn--primary btn--sm">Submit URLs to IndexNow now</button></form>
+            <form method="post" action="/admin/seo"><input type="hidden" name="_token" value="{{ csrf }}"><input type="hidden" name="action" value="regenerate"><button class="btn btn--ghost btn--sm">Regenerate key</button></form>
+        </div>
+        <p class="muted">Automatic: add a daily cron — <code>php ~/sitescanner/bin/indexnow.php</code>. Google is not part of IndexNow; for it, use "Request indexing" in Search Console on big changes.</p>
+    </section>
+{% endblock %}

@@ -49,6 +49,18 @@ code="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/admin")"
 code="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/admin/login")"
 [ "$code" = "200" ] || fail "GET /admin/login returned $code"
 
+# Keyword tool page is server-rendered.
+code="$(curl -sS -o /tmp/kwpage.html -w '%{http_code}' "$BASE/keywords")"
+[ "$code" = "200" ] || fail "GET /keywords returned $code"
+grep -qi 'keyword' /tmp/kwpage.html || fail "/keywords lacks rendered content"
+
+# A /check/* landing page renders; an unknown slug 404s.
+code="$(curl -sS -o /tmp/checkpage.html -w '%{http_code}' "$BASE/check/ssl")"
+[ "$code" = "200" ] || fail "GET /check/ssl returned $code"
+grep -qi 'SSL certificate checker' /tmp/checkpage.html || fail "/check/ssl lacks rendered content"
+code="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/check/no-such-check")"
+[ "$code" = "404" ] || fail "GET /check/no-such-check returned $code, expected 404"
+
 # Reports must not be indexed and a bad id is a 404.
 code="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/r/notanid")"
 [ "$code" = "404" ] || fail "GET /r/notanid returned $code"
@@ -60,6 +72,9 @@ code="$(curl -sS -b "$JAR" -o /dev/null -w '%{http_code}' -X POST "$BASE/api/sca
 # Cross-site origins are refused.
 code="$(curl -sS -b "$JAR" -o /dev/null -w '%{http_code}' -X POST "$BASE/api/scans" -H 'Origin: https://evil.example.com' -d 'url=example.com')"
 [ "$code" = "419" ] || fail "cross-origin POST returned $code, expected 419"
+
+code="$(curl -sS -b "$JAR" -o /dev/null -w '%{http_code}' -X POST "$BASE/api/keywords" -H 'Content-Type: application/json' -d '{"url":"example.com"}')"
+[ "$code" = "419" ] || fail "POST /api/keywords without CSRF returned $code, expected 419"
 
 TOKEN="$(grep -oE '"csrf"[[:space:]]*:[[:space:]]*"[a-f0-9]{64}"' "$HOME_HTML" | head -1 | grep -oE '[a-f0-9]{64}')"
 [ -n "$TOKEN" ] || fail "could not extract CSRF token from boot JSON"

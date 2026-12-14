@@ -59,6 +59,13 @@ final class Request
         return $json[$key] ?? $_POST[$key] ?? $_GET[$key] ?? $default;
     }
 
+    /** A scalar input as a string; arrays/objects (e.g. url[]=x) become ''. */
+    public function str(string $key): string
+    {
+        $v = $this->input($key, '');
+        return is_scalar($v) ? (string) $v : '';
+    }
+
     public function query(string $key, mixed $default = null): mixed
     {
         return $_GET[$key] ?? $default;

@@ -5,12 +5,21 @@ declare(strict_types=1);
 namespace SiteScanner\Http;
 
 use SiteScanner\Support\Config;
+use SiteScanner\Support\Settings;
 
 /**
  * Sessions, CSRF and our own security headers. The scanner must score well on itself.
  */
 final class Security
 {
+    private static ?string $nonce = null;
+
+    /** One nonce per request, shared between the CSP header and inline scripts. */
+    public static function cspNonce(): string
+    {
+        return self::$nonce ??= bin2hex(random_bytes(16));
+    }
+
     public static function startSession(Request $request): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
@@ -73,18 +82,28 @@ final class Security
         if (headers_sent()) {
             return;
         }
-        $scriptSrc = "'self'";
+        $scriptSrc = "'self' 'nonce-" . self::cspNonce() . "'";
         $frameSrc = "'none'";
         $connectSrc = "'self'";
+        $imgSrc = "'self' data:";
         if (Config::str('TURNSTILE_SITE_KEY') !== '') {
             $scriptSrc .= ' https://challenges.cloudflare.com';
             $frameSrc = 'https://challenges.cloudflare.com';
+        }
+        // Analytics snippets are only injected when these IDs are configured.
+        if (Settings::get('GA4_MEASUREMENT_ID') !== '' || Settings::get('GTM_CONTAINER_ID') !== '') {
+            $scriptSrc .= ' https://www.googletagmanager.com';
+            $connectSrc .= ' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net';
+            $imgSrc .= ' https://*.google-analytics.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com';
+        }
+        if (Settings::get('GTM_CONTAINER_ID') !== '') {
+            $frameSrc = 'https://www.googletagmanager.com' . ($frameSrc !== "'none'" ? ' ' . $frameSrc : '');
         }
         $csp = implode('; ', [
             "default-src 'self'",
             "script-src {$scriptSrc}",
             "style-src 'self'",
-            "img-src 'self' data:",
+            "img-src {$imgSrc}",
             "font-src 'self'",
             "connect-src {$connectSrc}",
             "frame-src {$frameSrc}",

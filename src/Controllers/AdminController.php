@@ -12,7 +12,9 @@ use SiteScanner\Scanner\InvalidTarget;
 use SiteScanner\Scanner\Target;
 use SiteScanner\Support\Config;
 use SiteScanner\Support\Database;
+use SiteScanner\Support\IndexNow;
 use SiteScanner\Support\RateLimiter;
+use SiteScanner\Support\Settings;
 use SiteScanner\Support\View;
 
 /**
@@ -135,6 +137,70 @@ final class AdminController
         }
         Database::run('DELETE FROM blocklist WHERE host = ?', [(string) ($_POST['host'] ?? '')]);
         return Response::redirect('/admin?m=Removed#blocklist');
+    }
+
+    /** SEO & analytics settings: Search Console token, GA4/GTM IDs, IndexNow. */
+    public function seoForm(Request $request): Response
+    {
+        if (!$this->isAuthed($request)) {
+            return Response::redirect('/admin/login');
+        }
+        return $this->render($request, 'admin/seo.twig', $this->seoData($request) + ['flash' => $_GET['m'] ?? null]);
+    }
+
+    public function seoSave(Request $request): Response
+    {
+        if (!$this->isAuthed($request) || !$this->checkForm($request)) {
+            return Response::redirect('/admin/login');
+        }
+        $action = (string) ($_POST['action'] ?? 'save');
+        if ($action === 'regenerate') {
+            Settings::set('INDEXNOW_KEY', bin2hex(random_bytes(16)));
+            return Response::redirect('/admin/seo?m=' . rawurlencode('New IndexNow key generated. The key file moved with it.'));
+        }
+        if ($action === 'ping') {
+            $r = IndexNow::submit();
+            return Response::redirect('/admin/seo?m=' . rawurlencode($r['message']));
+        }
+
+        $errors = [];
+        $rules = [
+            'GA4_MEASUREMENT_ID' => ['/^G-[A-Z0-9]+$/i', 'GA4 IDs look like G-XXXXXXXXXX'],
+            'GTM_CONTAINER_ID' => ['/^GTM-[A-Z0-9]+$/i', 'GTM IDs look like GTM-XXXXXXX'],
+            'GSC_VERIFICATION' => ['/^[\w+\/=-]{10,200}$/', 'Paste the content value of the google-site-verification meta tag'],
+        ];
+        foreach ($rules as $key => [$pattern, $hint]) {
+            $value = trim((string) ($_POST[$key] ?? ''));
+            if ($value !== '' && !preg_match($pattern, $value)) {
+                $errors[] = $key . ': ' . $hint;
+                continue;
+            }
+            Settings::set($key, $value);
+        }
+        $m = $errors === [] ? 'Saved.' : implode(' ', $errors);
+        return Response::redirect('/admin/seo?m=' . rawurlencode($m));
+    }
+
+    /** @return array<string,mixed> */
+    private function seoData(Request $request): array
+    {
+        $base = rtrim(Config::str('APP_URL'), '/');
+        $key = IndexNow::key();
+        return [
+            'admin_email' => $this->adminEmail($request),
+            'stats' => Database::one("SELECT COUNT(*) AS leads_new FROM leads WHERE status = 'new'"),
+            'pending_migrations' => Migrator::default()->pending(),
+            'seo' => [
+                'GA4_MEASUREMENT_ID' => Settings::get('GA4_MEASUREMENT_ID'),
+                'GTM_CONTAINER_ID' => Settings::get('GTM_CONTAINER_ID'),
+                'GSC_VERIFICATION' => Settings::get('GSC_VERIFICATION'),
+            ],
+            'indexnow' => [
+                'key' => $key,
+                'key_url' => $key !== '' && $base !== '' ? $base . '/' . $key . '.txt' : '',
+                'urls' => IndexNow::urls(),
+            ],
+        ];
     }
 
     private function isAuthed(Request $request): bool

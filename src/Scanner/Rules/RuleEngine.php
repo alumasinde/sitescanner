@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SiteScanner\Scanner\Rules;
 
 use SiteScanner\Scanner\Collectors\ExtrasCollector;
+use SiteScanner\Scanner\Collectors\PageAnalyzer;
 use SiteScanner\Scanner\Net\Domain;
 
 /**
@@ -412,8 +413,9 @@ final class RuleEngine
         }
         $robotsMeta = (string) $page['robots_meta'];
         $xRobots = strtolower((string) self::h($http['final']['headers'], 'x-robots-tag'));
-        $noindex = str_contains($robotsMeta, 'noindex') || str_contains($robotsMeta, 'none') || str_contains($xRobots, 'noindex');
-        $this->check($noindex, 'SEO-007', $robotsMeta !== '' ? 'robots: ' . $robotsMeta : 'X-Robots-Tag: ' . $xRobots, null);
+        $metaNoindex = PageAnalyzer::hasNoindex($robotsMeta);
+        $noindex = $metaNoindex || PageAnalyzer::hasNoindex($xRobots);
+        $this->check($noindex, 'SEO-007', $metaNoindex ? 'robots: ' . $robotsMeta : 'X-Robots-Tag: ' . $xRobots, null);
         $this->check($page['canonical'] === null, 'SEO-010', null, $page['canonical']);
         $og = $page['og'];
         $this->check(empty($og['title']) && empty($og['image']), 'SEO-011', null, array_values(array_filter([

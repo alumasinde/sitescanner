@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SiteScanner;
 
 use SiteScanner\Controllers\AdminController;
+use SiteScanner\Controllers\KeywordController;
 use SiteScanner\Controllers\LeadController;
 use SiteScanner\Controllers\PageController;
 use SiteScanner\Controllers\ScanController;
@@ -53,14 +54,18 @@ final class App
         $pages = new PageController();
         $r->get('/', [$pages, 'home']);
         $r->get('/about', [$pages, 'about']);
+        $r->get('/keywords', [$pages, 'keywords']);
         $r->get('/r/{id}', [$pages, 'report']);
         $r->get('/sitemap.xml', [$pages, 'sitemap']);
+        $r->get('/check/{slug}', [$pages, 'check']);
+        $r->get('/{key}.txt', [$pages, 'indexNowKey']);
 
         $r->post('/api/scans', static fn (Request $q) => (new ScanController())->create($q));
         $r->get('/api/scans/{id}', static fn (Request $q) => (new ScanController())->show($q));
         $r->post('/api/scans/{id}/collect/{collector}', static fn (Request $q) => (new ScanController())->collect($q));
         $r->post('/api/scans/{id}/finalize', static fn (Request $q) => (new ScanController())->finalize($q));
         $r->post('/api/leads', static fn (Request $q) => (new LeadController())->store($q));
+        $r->post('/api/keywords', static fn (Request $q) => (new KeywordController())->analyze($q));
 
         $admin = new AdminController();
         $r->get('/admin/login', [$admin, 'loginForm']);
@@ -71,6 +76,8 @@ final class App
         $r->post('/admin/leads/{id}', [$admin, 'updateLead']);
         $r->post('/admin/blocklist', [$admin, 'block']);
         $r->post('/admin/blocklist/remove', [$admin, 'unblock']);
+        $r->get('/admin/seo', [$admin, 'seoForm']);
+        $r->post('/admin/seo', [$admin, 'seoSave']);
         return $r;
     }
 }
