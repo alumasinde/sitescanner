@@ -2,8 +2,11 @@
 # Best practice: set the subdomain document root to .../sitescanner/public instead.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^\.git(/|$) - [F,L]
     RewriteRule ^(src|vendor|templates|storage|database|bin|_archive)(/|$) - [F,L]
     RewriteRule ^(\.env.*|composer\.(json|lock)|README\.md)$ - [F,L]
+    # AutoSSL / Let's Encrypt challenge files must stay reachable at root level.
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
     RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
