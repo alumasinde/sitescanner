@@ -4,7 +4,7 @@
     "type": "project",
     "license": "proprietary",
     "require": {
-        "php": ">=8.1",
+        "php": ">=8.2",
         "ext-curl": "*",
         "ext-dom": "*",
         "ext-json": "*",
@@ -27,12 +27,19 @@
         "optimize-autoloader": true,
         "sort-packages": true,
         "platform": {
-            "php": "8.1.0"
+            "php": "8.2.0"
         }
     },
     "scripts": {
         "post-install-cmd": [
             "@php -r \"if (!is_dir('storage/cache')) mkdir('storage/cache', 0775, true);\""
-        ]
+        ],
+        "test": "@php vendor/bin/phpunit",
+        "analyse": "@php vendor/bin/phpstan analyse",
+        "lint": "@php bin/lint-templates.php"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5"
     }
 }

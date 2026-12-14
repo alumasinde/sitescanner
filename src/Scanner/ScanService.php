@@ -197,6 +197,7 @@ final class ScanService
             'tls' => new TlsCollector($doh),
             'http' => new HttpCollector(new HttpClient($doh)),
             'extras' => new ExtrasCollector(new HttpClient($doh)),
+            default => throw new \InvalidArgumentException("Unknown collector: {$name}"),
         };
     }
 }

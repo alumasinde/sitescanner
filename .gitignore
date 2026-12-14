@@ -4,3 +4,4 @@
 !/storage/cache/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep
+/.phpunit.cache

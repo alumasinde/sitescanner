@@ -159,12 +159,6 @@ final class ReportBuilder
                 'dnssec' => $dns['dnssec'], 'mta_sts' => $dns['mta_sts'] !== [], 'tls_rpt' => $dns['tls_rpt'] !== [], 'bimi' => $dns['bimi'],
                 'txt' => $dns['txt'],
             ],
-            'dns' => $dns === null ? null : [
-                'a' => $dns['a'], 'aaaa' => $dns['aaaa'], 'cname' => $dns['cname_chain'], 'ns' => $dns['ns'], 'mx' => $dns['mx'],
-                'spf' => $dns['spf'], 'dmarc' => $dns['dmarc'], 'dkim' => $dns['dkim_selectors_found'], 'caa' => $dns['caa'],
-                'dnssec' => $dns['dnssec'], 'mta_sts' => $dns['mta_sts'] !== [], 'tls_rpt' => $dns['tls_rpt'] !== [], 'bimi' => $dns['bimi'],
-                'txt' => $dns['txt'],
-            ],
             'extras' => $extras === null ? null : [
                 'robots' => $extras['robots'], 'sitemap' => $extras['sitemap'], 'security_txt' => $extras['security_txt'],
                 'status_404' => $extras['status_404'], 'cors' => $extras['cors'],

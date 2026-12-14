@@ -20,7 +20,7 @@ Every issue comes with **why it matters** and **how to fix it**. The fixes inclu
 
 | Layer | Choice |
 |---|---|
-| Backend | PHP 8.1+, Composer (`twig/twig`, `vlucas/phpdotenv`), with a small custom router |
+| Backend | PHP 8.2+, Composer (`twig/twig`, `vlucas/phpdotenv`), with a small custom router |
 | Database | MySQL 5.7+ / MariaDB 10.3+ |
 | Frontend | Single-page app in plain ES modules (`public/assets/app.js`) with a History API router and no page reloads. Twig renders the shell plus SEO/social meta tags. |
 | Admin | Twig server-rendered pages at `/admin`: leads, recent scans, opt-out list |
@@ -68,7 +68,7 @@ The tool fetches URLs that users choose, so it treats every target as hostile:
    ```
    php /home/USER/sitescanner/bin/cleanup.php
    ```
-9. **PHP version**: 8.1 or newer (8.2+ recommended), with the `curl`, `openssl`, `pdo_mysql`, `mbstring` and `dom` extensions. `intl` is optional and only needed for international domain names.
+9. **PHP version**: 8.2 or newer, with the `curl`, `openssl`, `pdo_mysql`, `mbstring` and `dom` extensions. `intl` is optional and only needed for international domain names.
 
 Then test from SSH or cPanel Terminal:
 

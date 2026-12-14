@@ -168,7 +168,7 @@ final class Doh
     private static function cleanData(string $type, string $data): string
     {
         if ($type === 'TXT') {
-            if (preg_match_all('/"((?:[^"\\\\]|\\\\.)*)"/', $data, $m) && $m[1] !== []) {
+            if (preg_match_all('/"((?:[^"\\\\]|\\\\.)*)"/', $data, $m)) {
                 return implode('', array_map('stripcslashes', $m[1]));
             }
             return trim($data, '"');
