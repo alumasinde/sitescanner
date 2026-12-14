@@ -1,0 +1,42 @@
+{# Server-rendered about page; the JS app replaces it with the same content. #}
+<article class="view prose">
+    <p class="eyebrow">Scanner info</p>
+    <h1>How the website security checker works</h1>
+    <p>{{ app.name }} looks at your website from the outside, the same way any visitor or search engine does, and turns what it sees into a grade with plain-language fixes.</p>
+    <h2>What we check</h2>
+    <ul>
+        <li>HTTPS and the SSL certificate: validity, expiry, chain, key strength, TLS versions</li>
+        <li>Security headers: HSTS, Content-Security-Policy, clickjacking, referrer and permissions policies, CORS</li>
+        <li>Cookies set by the homepage: Secure, HttpOnly, SameSite</li>
+        <li>Redirects: HTTP → HTTPS, www / non-www consistency, downgrades</li>
+        <li>Page content: mixed content, insecure forms, third-party scripts, error messages, outdated jQuery</li>
+        <li>DNS &amp; email: SPF, DMARC, DKIM, DNSSEC, CAA, MTA-STS</li>
+        <li>SEO &amp; sharing: title, description, mobile viewport, noindex, robots.txt, sitemap, link previews</li>
+        <li>Speed basics: server response time, compression, HTTP/2, page weight</li>
+    </ul>
+    <h2>What we never do</h2>
+    <p>The scanner is passive. It loads the homepage and a few public, well-known files (robots.txt, sitemap.xml, security.txt). It does not log in, submit forms, guess passwords, probe for hidden files or run attacks. A scan sends roughly 15 requests.</p>
+    <h2>Scoring</h2>
+    <p>Each category starts at 100 and loses points per issue: critical 60, high 30, medium 15, low 5, info 0. Uncertain findings count for less. The overall score is a weighted average. Serious security problems cap the score (a confirmed critical issue caps it at 40, any high issue at 69) so they cannot be averaged away.</p>
+    <table>
+        <tbody>
+            <tr><td><span class="grade-chip grade-aplus">A+</span></td><td>95+ and no medium or worse issues</td></tr>
+            <tr><td><span class="grade-chip grade-a">A</span></td><td>90–100</td></tr>
+            <tr><td><span class="grade-chip grade-b">B</span></td><td>80–89</td></tr>
+            <tr><td><span class="grade-chip grade-c">C</span></td><td>70–79</td></tr>
+            <tr><td><span class="grade-chip grade-d">D</span></td><td>50–69</td></tr>
+            <tr><td><span class="grade-chip grade-f">F</span></td><td>below 50</td></tr>
+        </tbody>
+    </table>
+    <h2>Fair use</h2>
+    <p>Results for the same domain are reused for 10 minutes and each visitor can run a limited number of scans per hour. That keeps the tool fast and stops it being used to hammer other people's websites.</p>
+    <h2>Site owners: opting out</h2>
+    <p>Our requests identify themselves with the user agent "AlbaTechSiteScanner". If you own a domain and do not want it scanned,
+        {%- if app.contact_email %}
+        <a href="mailto:{{ app.contact_email }}?subject=SiteScanner%20opt-out">email us</a> from an address at that domain and we will block it.
+        {%- else %}
+        contact us and we will block it.
+        {%- endif %}
+    </p>
+    <p><a class="btn btn--primary" href="/" data-link>Scan a website</a></p>
+</article>

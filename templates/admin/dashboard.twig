@@ -1,19 +1,7 @@
-{% extends 'base.twig' %}
+{% extends 'admin/layout.twig' %}
 {% block title %}Dashboard — {{ app.name }}{% endblock %}
-{% block meta %}<meta name="robots" content="noindex">{% endblock %}
-{% block body_class %}admin{% endblock %}
-{% block body %}
-<header class="topbar">
-    <div class="wrap topbar__inner">
-        <a href="/admin" class="brand"><span>{{ app.name }} · Admin</span></a>
-        <nav class="topbar__nav">
-            <a href="/" target="_blank" rel="noopener">Open scanner</a>
-            <form method="post" action="/admin/logout"><input type="hidden" name="_token" value="{{ csrf }}"><button class="btn btn--ghost btn--sm">Log out</button></form>
-        </nav>
-    </div>
-</header>
-<main class="wrap stack-lg admin-main">
-    {% if flash %}<p class="alert">{{ flash }}</p>{% endif %}
+{% block heading %}Dashboard{% endblock %}
+{% block content %}
     {% if pending_migrations %}
         <form method="post" action="/admin/migrate" class="alert row" style="align-items:center;justify-content:space-between">
             <input type="hidden" name="_token" value="{{ csrf }}">
@@ -21,10 +9,11 @@
             <button class="btn btn--primary btn--sm">Run migrations</button>
         </form>
     {% endif %}
-    <section class="stats">
+    <section id="overview" class="stats">
         <div class="stat card"><span class="stat__v">{{ stats.scans_24h }}</span><span class="stat__l">Scans (24 h)</span></div>
         <div class="stat card"><span class="stat__v">{{ stats.scans_30d }}</span><span class="stat__l">Scans (30 days)</span></div>
         <div class="stat card"><span class="stat__v">{{ stats.avg_score ?? '–' }}</span><span class="stat__l">Avg score (30 days)</span></div>
+        <div class="stat card"><span class="stat__v">{{ stats.leads_total }}</span><span class="stat__l">Total leads</span></div>
         <div class="stat card stat--accent"><span class="stat__v">{{ stats.leads_new }}</span><span class="stat__l">New leads</span></div>
     </section>
 
@@ -59,7 +48,7 @@
         </div>
     </section>
 
-    <section class="card">
+    <section id="scans" class="card">
         <h2>Recent scans</h2>
         <div class="table-wrap">
         <table class="table">
@@ -101,5 +90,4 @@
             {% endfor %}
         </ul>
     </section>
-</main>
 {% endblock %}

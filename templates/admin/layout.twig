@@ -1,0 +1,35 @@
+{% extends 'base.twig' %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block body_class %}admin{% endblock %}
+{% block body %}
+<div class="admin-shell">
+    <aside class="admin-side">
+        <a href="/admin" class="brand admin-brand">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="currentColor"/><path d="M32 12l16 6v12c0 10-7 18-16 22-9-4-16-12-16-22V18z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M24 32l6 6 10-12" fill="none" stroke="#5eead4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>{{ app.name }}</span>
+        </a>
+        <nav class="admin-nav">
+            <a href="#overview" class="admin-nav__link">Overview</a>
+            <a href="#leads" class="admin-nav__link">Leads{% if stats.leads_new %} <span class="admin-nav__badge">{{ stats.leads_new }}</span>{% endif %}</a>
+            <a href="#scans" class="admin-nav__link">Recent scans</a>
+            <a href="#blocklist" class="admin-nav__link">Opt-out list</a>
+        </nav>
+        <div class="admin-side__foot">
+            <a href="/" target="_blank" rel="noopener" class="admin-nav__link">Open scanner ↗</a>
+        </div>
+    </aside>
+    <div class="admin-body">
+        <header class="admin-top">
+            <h1 class="admin-top__title">{% block heading %}Dashboard{% endblock %}</h1>
+            <div class="admin-top__right">
+                {% if admin_email %}<span class="admin-top__user" title="{{ admin_email }}">{{ admin_email }}</span>{% endif %}
+                <form method="post" action="/admin/logout"><input type="hidden" name="_token" value="{{ csrf }}"><button class="btn btn--ghost btn--sm">Log out</button></form>
+            </div>
+        </header>
+        <main class="admin-main stack-lg">
+            {% if flash %}<p class="alert">{{ flash }}</p>{% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% endblock %}

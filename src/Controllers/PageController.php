@@ -20,20 +20,71 @@ use SiteScanner\Support\View;
  */
 final class PageController
 {
+    /** @return array{features:list<array{string,string,string}>,checks:list<array{string,string}>,faq:list<array{string,string}>} */
+    private static function landingContent(): array
+    {
+        return [
+            'features' => [
+                ['lock', 'SSL & HTTPS', 'Certificate validity, expiry, chain, old TLS versions and HTTP → HTTPS redirects.'],
+                ['shield', 'Security headers', 'HSTS, Content-Security-Policy, clickjacking and cookie protection, with copy-paste .htaccess fixes.'],
+                ['mail', 'Email spoofing', 'SPF, DMARC and DKIM checks, so scammers cannot send fake invoices as you.'],
+                ['globe', 'SEO & sharing', 'Titles, meta descriptions, mobile viewport, sitemap, noindex mistakes and WhatsApp link previews.'],
+                ['gauge', 'Speed basics', 'Server response time (TTFB), compression, HTTP/2 and page weight.'],
+                ['wrench', 'Plain-language fixes', 'Every issue explains why it matters and exactly how to fix it on cPanel, Nginx or Cloudflare.'],
+            ],
+            'checks' => [
+                ['SSL certificate', 'Trust, expiry date, hostname match, chain completeness, key strength and TLS 1.0–1.3 support.'],
+                ['Security headers', 'HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy and CORS.'],
+                ['Cookies', 'Secure, HttpOnly and SameSite flags on every cookie the homepage sets.'],
+                ['Email protection', 'SPF, DMARC, DKIM, MTA-STS and TLS-RPT, so attackers cannot spoof your address.'],
+                ['SEO & sharing', 'Title, meta description, H1, canonical, sitemap, robots.txt, Open Graph and structured data.'],
+                ['Speed', 'Time to first byte, gzip/brotli compression, HTTP/2 and total page weight.'],
+                ['Content safety', 'Mixed content, insecure forms, scripts without integrity checks and outdated jQuery.'],
+                ['Information leaks', 'Server and PHP version banners, error pages, directory listing and default pages.'],
+            ],
+            'faq' => [
+                ['Is the website security check really free?', 'Yes. There is no sign-up, no card and no limit on which public website you check. Results for the same domain are cached for 10 minutes to keep the tool fast for everyone.'],
+                ['What does the scan check?', 'Your SSL certificate and HTTPS setup, security headers, cookies, email anti-spoofing records (SPF, DMARC, DKIM), SEO basics like your title and sitemap, and speed basics like compression and HTTP/2. A scan sends roughly 15 requests and finishes in about 15 seconds.'],
+                ['Will scanning affect my website?', 'No. The scanner is passive: it loads your homepage and a few public files (robots.txt, sitemap.xml, security.txt), the same files Google requests every day. It never logs in, submits forms or probes for hidden files.'],
+                ['Does it work for .co.ke and other Kenyan domains?', 'Yes. It checks any public domain worldwide, including .co.ke, .ke, .com, .africa and internationalised names. The fix instructions cover cPanel and Cloudflare, which most Kenyan hosts use.'],
+                ['What do the grades mean?', 'Every report scores 0–100 and maps to a grade from A+ to F. A+ means no significant problems. Serious issues cap the score, so an expired certificate cannot be averaged away by passing smaller checks.'],
+                ['Can you fix the issues for me?', 'Yes. Every issue comes with step-by-step instructions for cPanel, Nginx or Cloudflare. If you would rather have it done for you, AlbaTech Solutions can fix them — use the "Get a free quote" button on your report.'],
+            ],
+        ];
+    }
+
     public function home(Request $request): Response
     {
+        $landing = self::landingContent();
+        $description = 'Free website security check and SEO scan: SSL certificate, security headers, SPF/DMARC email protection, speed and mobile checks. Instant A+ to F grade with step-by-step fixes. No sign-up.';
         return $this->shell($request, [
-            'title' => Config::str('APP_NAME', 'AlbaTech SiteScanner') . ' — Free website security & health check',
-            'description' => 'Free website check for businesses: SSL certificate, security headers, email spoofing protection (SPF/DMARC), SEO and speed, explained in plain language with step-by-step fixes.',
+            'title' => 'Free Website Security & SEO Checker — ' . Config::str('APP_NAME', 'AlbaTech SiteScanner'),
+            'description' => $description,
+            'landing' => $landing,
+            'jsonld' => self::landingJsonLd($landing, $description),
         ]);
     }
 
     public function about(Request $request): Response
     {
         return $this->shell($request, [
-            'title' => 'How the scanner works — ' . Config::str('APP_NAME', 'AlbaTech SiteScanner'),
-            'description' => 'What we check, how scoring works, and how site owners can opt out.',
+            'title' => 'How the website security checker works — ' . Config::str('APP_NAME', 'AlbaTech SiteScanner'),
+            'description' => 'What the free website security and SEO check tests, how the A+ to F scoring works, and how site owners can opt out.',
+            'about' => true,
         ]);
+    }
+
+    public function sitemap(): Response
+    {
+        $base = rtrim(Config::str('APP_URL', ''), '/');
+        $urls = [];
+        foreach (['/' => 'weekly', '/about' => 'monthly'] as $path => $freq) {
+            $urls[] = '  <url><loc>' . htmlspecialchars($base . $path, ENT_XML1) . "</loc><changefreq>$freq</changefreq></url>";
+        }
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n"
+            . implode("\n", $urls) . "\n</urlset>\n";
+        return new Response($xml, 200, ['Content-Type' => 'application/xml; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);
     }
 
     public function report(Request $request): Response
@@ -58,12 +109,48 @@ final class PageController
         ]);
     }
 
+    /**
+     * Structured data for the landing page: the app itself plus the FAQ that is
+     * rendered on it (Google requires FAQPage markup to match visible content).
+     * @param array<string,mixed> $landing
+     */
+    private static function landingJsonLd(array $landing, string $description): string
+    {
+        $base = rtrim(Config::str('APP_URL', ''), '/');
+        $graph = [
+            [
+                '@type' => 'WebApplication',
+                'name' => Config::str('APP_NAME', 'AlbaTech SiteScanner'),
+                'url' => $base !== '' ? $base . '/' : '/',
+                'applicationCategory' => 'SecurityApplication',
+                'operatingSystem' => 'Any',
+                'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'KES'],
+                'description' => $description,
+                'provider' => [
+                    '@type' => 'Organization',
+                    'name' => Config::str('COMPANY_NAME', 'AlbaTech Solutions'),
+                    'url' => Config::str('COMPANY_URL', 'https://albatechsolutions.co.ke'),
+                ],
+            ],
+            [
+                '@type' => 'FAQPage',
+                'mainEntity' => array_map(static fn (array $f): array => [
+                    '@type' => 'Question',
+                    'name' => $f[0],
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]],
+                ], $landing['faq']),
+            ],
+        ];
+        return (string) json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
     /** @param array<string,mixed> $page */
     private function shell(Request $request, array $page): Response
     {
         $boot = [
             'csrf' => Security::csrfToken($request),
             'scan' => $page['scan'] ?? null,
+            'landing' => $page['landing'] ?? self::landingContent(),
             'turnstileSiteKey' => Config::str('TURNSTILE_SITE_KEY') ?: null,
             'company' => [
                 'name' => Config::str('COMPANY_NAME', 'AlbaTech Solutions'),

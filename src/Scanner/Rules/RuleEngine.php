@@ -18,6 +18,9 @@ final class RuleEngine
 
     private const SESSION_COOKIE = '/(?:sess|sid|token|auth|login|phpsessid|jsessionid|laravel_session|connect\.sid|asp\.net_sessionid|wordpress_logged_in|ci_session|remember)/i';
 
+    /** Crawlers used by AI search and assistants (ChatGPT, Claude, Perplexity, Gemini…). */
+    private const AI_BOTS = ['gptbot', 'chatgpt-user', 'oai-searchbot', 'claudebot', 'claude-web', 'claude-searchbot', 'claude-user', 'anthropic-ai', 'perplexitybot', 'perplexity-user', 'google-extended', 'ccbot', 'bytespider', 'amazonbot', 'meta-externalagent', 'meta-externalfetcher', 'meta-webindexer', 'applebot', 'applebot-extended', 'omgili', 'diffbot', 'cohere-ai'];
+
     /**
      * @param array<string,array<string,mixed>|null> $obs keyed by collector name (null = collector failed)
      * @return list<array<string,mixed>>
@@ -396,6 +399,10 @@ final class RuleEngine
             $this->check($len < 10 || $len > 65, 'SEO-002', $len . ' characters: "' . $page['title'] . '"', $len . ' characters');
         }
         $this->check($page['meta_description'] === null || $page['meta_description'] === '', 'SEO-003', null, $page['meta_description']);
+        $descLen = (int) $page['meta_description_length'];
+        if ($descLen > 0) {
+            $this->check($descLen < 70 || $descLen > 160, 'SEO-020', $descLen . ' characters', $descLen . ' characters');
+        }
         $this->check($page['viewport'] === null || stripos((string) $page['viewport'], 'width=device-width') === false, 'SEO-004', $page['viewport'], $page['viewport']);
         if ($page['h1_count'] === 0) {
             $this->fail('SEO-005');
@@ -484,6 +491,8 @@ final class RuleEngine
         $this->check(!$x['security_txt'], 'INFO-005', null, '/.well-known/security.txt');
         if ($x['robots']['found']) {
             $this->check($x['robots']['blocks_all'], 'SEO-008', 'User-agent: * / Disallow: /', 'robots.txt found');
+            $blocked = array_intersect(self::AI_BOTS, $x['robots']['blocked_bots'] ?? []);
+            $this->check($blocked !== [], 'SEO-021', 'Blocked: ' . implode(', ', $blocked), 'No AI assistants blocked');
         }
         $sitemap = $x['sitemap']['url'] ?? null;
         $fromRobots = $x['sitemap']['from_robots'] ?? [];

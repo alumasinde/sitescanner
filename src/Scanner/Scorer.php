@@ -15,7 +15,7 @@ use SiteScanner\Scanner\Rules\Catalog;
  */
 final class Scorer
 {
-    public const VERSION = '2026.1';
+    public const VERSION = '2026.2';
 
     public const PENALTY = ['critical' => 60, 'high' => 30, 'medium' => 15, 'low' => 5, 'info' => 0];
     public const CONFIDENCE = ['confirmed' => 1.0, 'likely' => 0.7, 'possible' => 0.3];

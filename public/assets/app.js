@@ -206,7 +206,7 @@ function loadTurnstile() {
 /* ------------------------------------------------------------------ Home */
 
 function HomeView() {
-  document.title = `${boot.appName} — Free website security & health check`;
+  document.title = `Free Website Security & SEO Checker — ${boot.appName}`;
   let token = '';
   let widgetId = null;
   const prefill = new URLSearchParams(location.search).get('url') || '';
@@ -241,20 +241,14 @@ function HomeView() {
   }
 
   const recent = store.get('ss_recent', []);
-  const features = [
-    ['lock', 'SSL & HTTPS', 'Certificate validity, expiry, chain, old TLS versions and HTTP→HTTPS redirects.'],
-    ['shield', 'Security headers', 'HSTS, CSP, clickjacking and cookie protection, with copy-paste .htaccess fixes.'],
-    ['mail', 'Email spoofing', 'SPF, DMARC and DKIM, so scammers cannot send fake invoices as you.'],
-    ['globe', 'SEO & sharing', 'Titles, mobile viewport, sitemap, noindex mistakes and WhatsApp link previews.'],
-    ['gauge', 'Speed basics', 'Server response time, compression, HTTP/2 and page weight.'],
-    ['wrench', 'Plain-language fixes', 'Every issue explains why it matters and exactly how to fix it on cPanel, Nginx or Cloudflare.'],
-  ];
+  const landing = boot.landing || {};
+  const features = landing.features || [];
 
   const el = h('div', { class: 'view' },
     h('section', { class: 'hero' },
       h('p', { class: 'eyebrow' }, 'Free · No sign-up · ~15 seconds'),
       h('h1', null, 'Is your website ', h('span', null, 'secure, fast and easy to find'), '?'),
-      h('p', { class: 'hero__lead' }, 'Run a free check of your SSL, security headers, email protection, SEO and speed. You get a clear grade and step-by-step fixes.'),
+      h('p', { class: 'hero__lead' }, 'Run a free website security check and SEO scan of your SSL certificate, security headers, email protection and speed. You get a clear grade and step-by-step fixes.'),
       h('form', { class: 'scanbox', onsubmit: submit, novalidate: true }, icon('search', 'scanbox__icon'), input, button),
       error,
       turnstileBox,
@@ -264,8 +258,19 @@ function HomeView() {
           h('a', { href: `/r/${r.id}`, 'data-link': true },
             h('span', { class: ['grade-chip', 'grade-' + String(r.grade).toLowerCase().replace('+', 'plus')] }, r.grade),
             r.host))))) : null),
-    h('section', { class: 'features' }, features.map(([ic, title, text]) => h('div', { class: 'card feature' },
-      h('div', { class: 'feature__icon' }, icon(ic)), h('h3', null, title), h('p', null, text)))));
+    h('section', { class: 'features', 'aria-label': 'What the free website checker tests' }, features.map(([ic, title, text]) => h('div', { class: 'card feature' },
+      h('div', { class: 'feature__icon' }, icon(ic)), h('h3', null, title), h('p', null, text)))),
+    (landing.checks || []).length ? h('section', { class: 'checks' },
+      h('h2', null, 'Everything the free website check covers'),
+      h('p', { class: 'muted checks__lead' }, 'One address in, 60+ tests run. Here is what gets examined on every scan:'),
+      h('ul', { class: 'checks__grid' }, landing.checks.map(([title, text]) => h('li', null,
+        h('span', { class: 'checks__icon' }, icon('check')),
+        h('div', null, h('strong', null, title), h('p', null, text)))))) : null,
+    (landing.faq || []).length ? h('section', { class: 'faq' },
+      h('h2', null, 'Frequently asked questions'),
+      landing.faq.map(([q, a]) => h('details', { class: 'faq__item' },
+        h('summary', null, q, h('span', { class: 'faq__chev' }, icon('chevron'))),
+        h('p', null, a)))) : null);
 
   if (boot.turnstileSiteKey) {
     loadTurnstile().then((ts) => {
@@ -503,13 +508,26 @@ function Report(scan) {
   const shareUrl = `${location.origin}/r/${scan.id}`;
   const actions = h('div', { class: 'report__actions' },
     h('button', { class: 'btn btn--sm', type: 'button', onclick: async () => { await copyText(shareUrl); toast('Report link copied'); } }, icon('link'), 'Copy link'),
+    h('button', { class: 'btn btn--sm', type: 'button', onclick: () => downloadJson(scan) }, icon('copy'), 'Download JSON'),
     h('button', { class: 'btn btn--sm', type: 'button', onclick: () => window.print() }, icon('printer'), 'Save PDF'),
     h('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: (e) => rescan(scan, e.currentTarget) }, icon('refresh'), 'Scan again'));
+
+  /* --- at a glance: the key facts competitors put behind a paywall */
+  const glance = [];
+  const tf = r.facts || {};
+  if (tf.tls?.protocol) glance.push(tf.tls.protocol);
+  if (tf.tls?.issuer) glance.push('Cert: ' + tf.tls.issuer);
+  if (tf.tls?.days_left != null) glance.push(`${tf.tls.days_left}d left on cert`);
+  if (tf.response?.http_version) glance.push('HTTP/' + tf.response.http_version);
+  if (tf.response?.time?.ttfb != null) glance.push('TTFB ' + fmtMs(tf.response.time.ttfb));
+  if (tf.response?.ip) glance.push(tf.response.ip);
+  const glanceEl = glance.length ? h('p', { class: 'report__glance' }, glance.map((g, i) => [g, i < glance.length - 1 ? h('span', { class: 'sep' }, '·') : null])) : null;
 
   return h('div', { class: 'report' },
     h('div', { class: 'report__top' },
       h('div', null, h('p', { class: 'eyebrow' }, 'Website report'), h('h1', { class: 'report__host' }, scan.host),
-        h('p', { class: 'report__meta' }, `Scanned ${timeAgo(scan.created_at)}`, scan.duration_ms ? ` · took ${fmtMs(scan.duration_ms)}` : '', ` · scoring v${r.scoring_version}`)),
+        h('p', { class: 'report__meta' }, `Scanned ${timeAgo(scan.created_at)}`, scan.duration_ms ? ` · took ${fmtMs(scan.duration_ms)}` : '', ` · scoring v${r.scoring_version}`),
+        glanceEl),
       actions),
     h('div', { class: 'overview' }, scorecard, cats),
     partial,
@@ -521,6 +539,20 @@ function Report(scan) {
       h('div', null, h('h2', null, 'Want this fixed for you?'), h('p', null, `${boot.company?.name || 'Our team'} can fix these ${plural(issues.length, 'issue')} on cPanel, VPS or Cloudflare. Usually the same week.`)),
       h('button', { class: 'btn', type: 'button', onclick: () => LeadModal(scan, issues.length) }, icon('message'), 'Get a free quote')) : null,
     h('p', { class: 'disclaimer' }, 'This is a passive, external check of what any visitor can see. It does not log in, attack or test hidden pages, so a high score does not guarantee the site is secure. Results are a snapshot at the time of the scan.'));
+}
+
+async function downloadJson(scan) {
+  try {
+    const data = await api('GET', `/api/scans/${scan.id}`);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: `sitescanner-${scan.host}-${scan.id}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (err) {
+    toast(err.message);
+  }
 }
 
 async function rescan(scan, btn) {
@@ -587,6 +619,28 @@ function kv(rows) {
 const yesNo = (b, yes = 'Yes', no = 'No') => (b === null || b === undefined ? '–' : h('span', { class: b ? 'yes' : 'no' }, b ? yes : no));
 const lines = (arr) => (arr && arr.length ? h('div', { class: 'mono' }, arr.map((x) => h('div', null, x))) : '–');
 
+/* The headers visitors (and securityheaders.com) care about, for the summary table. */
+const SEC_HEADERS = [
+  ['strict-transport-security', 'Strict-Transport-Security'],
+  ['content-security-policy', 'Content-Security-Policy'],
+  ['content-security-policy-report-only', 'CSP (report only)'],
+  ['x-frame-options', 'X-Frame-Options'],
+  ['x-content-type-options', 'X-Content-Type-Options'],
+  ['referrer-policy', 'Referrer-Policy'],
+  ['permissions-policy', 'Permissions-Policy'],
+  ['cross-origin-opener-policy', 'Cross-Origin-Opener-Policy'],
+  ['cross-origin-embedder-policy', 'Cross-Origin-Embedder-Policy'],
+  ['cross-origin-resource-policy', 'Cross-Origin-Resource-Policy'],
+  ['x-robots-tag', 'X-Robots-Tag'],
+];
+
+/* Friendly labels for the DMARC tag fields shown in the DNS tab. */
+const DMARC_KEYS = {
+  v: 'Version', p: 'Policy', sp: 'Subdomain policy', pct: 'Coverage %',
+  rua: 'Aggregate reports to', ruf: 'Failure reports to', fo: 'Report on',
+  adkim: 'DKIM alignment', aspf: 'SPF alignment', ri: 'Report interval (s)', rf: 'Report format',
+};
+
 function Hops(hops, error) {
   if (!hops?.length) return h('p', { class: 'muted' }, error || 'No response');
   return h('ul', { class: 'hops' },
@@ -625,32 +679,52 @@ function Details(facts) {
   }
   const res = facts.response;
   if (res) {
+    const secRows = SEC_HEADERS.map(([key, label]) => {
+      const v = res.headers?.[key];
+      return [label, v ? [h('span', { class: 'yes' }, 'Set'), ' ', h('span', { class: 'muted mono', style: { fontSize: '.8rem' } }, String(v[0]).slice(0, 90))] : h('span', { class: 'no' }, 'Missing')];
+    });
     tabs.push(['Headers', () => h('div', null,
       kv([
         ['Final URL', res.url], ['Status', res.status], ['Protocol', `HTTP/${res.http_version}`], ['Server IP', res.ip],
         ['HTML size', fmtBytes(res.bytes)],
         ['Timing', `connect ${fmtMs(res.time?.connect)} · TLS ${fmtMs(res.time?.tls)} · first byte ${fmtMs(res.time?.ttfb)} · total ${fmtMs(res.time?.total)}`],
       ]),
-      h('h4', { style: { marginTop: '18px' } }, 'Response headers'),
+      h('h4', { style: { marginTop: '18px' } }, 'Security headers'),
+      h('dl', { class: 'kv kv--sec' }, secRows.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+      h('h4', { style: { marginTop: '18px' } }, 'All response headers'),
       kv(Object.entries(res.headers || {}).map(([k, v]) => [k, lines(v)])))]);
   }
   const d = facts.dns;
   if (d) {
-    tabs.push(['DNS & email', () => kv([
-      ['A (IPv4)', lines(d.a)], ['AAAA (IPv6)', lines(d.aaaa)], d.cname?.length ? ['CNAME', lines(d.cname)] : null,
-      ['Name servers', lines(d.ns)], ['Mail servers (MX)', lines(d.mx)],
-      ['SPF', lines(d.spf)], ['DMARC', lines(d.dmarc)], ['DKIM selectors found', d.dkim?.length ? d.dkim.join(', ') : 'None on common selectors'],
-      ['CAA', lines(d.caa)],
-      ['DNSSEC', d.dnssec?.ad ? h('span', { class: 'yes' }, 'Signed & validated') : d.dnssec?.ds ? 'DS published' : h('span', { class: 'no' }, 'Not enabled')],
-      ['MTA-STS', yesNo(d.mta_sts)], ['TLS-RPT', yesNo(d.tls_rpt)], ['BIMI', yesNo(d.bimi)],
-    ])]);
+    const nsList = (d.ns || []).map((n) => (d.ns_ips?.[n]?.length ? `${n} (${d.ns_ips[n].join(', ')})` : n));
+    const dmarcRec = (d.dmarc || [])[0];
+    const dmarcPairs = dmarcRec ? dmarcRec.split(';')
+      .map((p) => { const i = p.indexOf('='); return i > 0 ? [p.slice(0, i).trim(), p.slice(i + 1).trim()] : null; })
+      .filter(Boolean) : [];
+    const spfCount = (d.spf || []).length;
+    const otherTxt = (d.txt || []).filter((t) => !/^v=spf1/i.test(String(t).trim())).slice(0, 10);
+    tabs.push(['DNS & email', () => h('div', null,
+      kv([
+        ['A (IPv4)', lines(d.a)], ['AAAA (IPv6)', lines(d.aaaa)], d.cname?.length ? ['CNAME', lines(d.cname)] : null,
+        ['Name servers', lines(nsList)], ['Zone authority (SOA)', d.soa || '–'], ['Mail servers (MX)', lines(d.mx)],
+        [`SPF record${spfCount > 1 ? 's' : ''}`, lines(d.spf)],
+        ['DMARC', lines(d.dmarc)], ['DKIM selectors found', d.dkim?.length ? d.dkim.join(', ') : 'None on common selectors'],
+        ['CAA (who may issue certs)', lines(d.caa)],
+        ['DNSSEC', d.dnssec?.ad ? h('span', { class: 'yes' }, 'Signed & validated') : d.dnssec?.ds ? 'DS published' : h('span', { class: 'no' }, 'Not enabled')],
+        ['MTA-STS', yesNo(d.mta_sts)], ['TLS-RPT', yesNo(d.tls_rpt)], ['BIMI', yesNo(d.bimi)],
+      ]),
+      dmarcPairs.length ? [h('h4', { style: { marginTop: '18px' } }, 'DMARC record, decoded'),
+        kv(dmarcPairs.map(([k, v]) => [DMARC_KEYS[k] || k, v]))] : null,
+      otherTxt.length ? [h('h4', { style: { marginTop: '18px' } }, 'Other TXT records'), lines(otherTxt)] : null)]);
   }
   const p = facts.page;
   if (p) {
     tabs.push(['Page', () => kv([
       ['Title', p.title], ['Meta description', p.meta_description], ['Main heading (H1)', p.h1], ['Language', p.lang],
       ['Canonical', p.canonical], ['Viewport', p.viewport],
+      ['Robots meta', p.robots_meta || '–'], ['Charset', p.charset || '–'], ['Generator (CMS)', p.generator || '–'],
       ['Link preview (Open Graph)', Object.keys(p.og || {}).length ? lines(Object.entries(p.og).map(([k, v]) => `og:${k} = ${v}`)) : 'None'],
+      ['Twitter/X card', p.twitter_card || '–'],
       ['Words', `~${p.word_count}`], ['Images', `${p.images} (${p.images_missing_alt} without alt)`],
       ['Scripts', `${p.scripts} external, ${p.inline_scripts} inline`], ['Stylesheets', p.stylesheets], ['Forms', p.forms],
       ['Structured data', p.json_ld ? `${p.json_ld} JSON-LD block(s)` : 'None'],
@@ -658,8 +732,10 @@ function Details(facts) {
       ['Social profiles', p.links?.social?.length ? p.links.social.join(', ') : 'None linked'],
       ['Script hosts', lines(p.third_party_hosts)],
       facts.extras ? ['robots.txt', facts.extras.robots?.found ? (facts.extras.robots.blocks_all ? h('span', { class: 'no' }, 'Blocks all crawlers') : 'Found') : 'Not found'] : null,
+      facts.extras?.robots?.blocked_bots?.length ? ['Bots blocked by robots.txt', lines(facts.extras.robots.blocked_bots.slice(0, 15))] : null,
       facts.extras ? ['Sitemap', facts.extras.sitemap?.url || facts.extras.sitemap?.from_robots?.[0] || 'Not found'] : null,
       facts.extras ? ['404 handling', facts.extras.status_404 != null ? `Missing pages return ${facts.extras.status_404}` : '–'] : null,
+      facts.extras ? ['security.txt', facts.extras.security_txt ? h('span', { class: 'yes' }, 'Published') : 'Not found'] : null,
     ])]);
   }
   if (facts.tech?.length) {

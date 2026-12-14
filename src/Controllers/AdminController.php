@@ -37,14 +37,19 @@ final class AdminController
             return $this->render($request, 'admin/login.twig', ['error' => 'Too many attempts. Wait 15 minutes.'], 429);
         }
         $hash = Config::str('ADMIN_PASSWORD_HASH');
+        $expectedEmail = strtolower(Config::str('ADMIN_EMAIL') ?: Config::str('CONTACT_EMAIL'));
+        $email = strtolower(trim((string) ($_POST['email'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
-        if ($hash === '' || !password_verify($password, $hash)) {
+        $emailOk = $expectedEmail !== '' && hash_equals($expectedEmail, $email);
+        $passOk = $hash !== '' && password_verify($password, $hash);
+        if (!$emailOk || !$passOk) {
             usleep(random_int(200_000, 500_000));
-            return $this->render($request, 'admin/login.twig', ['error' => $hash === '' ? 'Admin login is disabled. Set ADMIN_PASSWORD_HASH in .env.' : 'Wrong password.'], 401);
+            return $this->render($request, 'admin/login.twig', ['error' => $hash === '' ? 'Admin login is disabled. Set ADMIN_PASSWORD_HASH in .env.' : 'Wrong email or password.'], 401);
         }
         Security::startSession($request);
         session_regenerate_id(true);
         $_SESSION['admin'] = time();
+        $_SESSION['admin_email'] = $email;
         session_write_close();
         return Response::redirect('/admin');
     }
@@ -74,6 +79,7 @@ final class AdminController
                 (SELECT ROUND(AVG(score)) FROM scans WHERE status = 'done' AND created_at > UTC_TIMESTAMP() - INTERVAL 30 DAY) AS avg_score"
         );
         return $this->render($request, 'admin/dashboard.twig', [
+            'admin_email' => $this->adminEmail($request),
             'stats' => $stats,
             'leads' => Database::all('SELECT * FROM leads ORDER BY created_at DESC LIMIT 100'),
             'scans' => Database::all("SELECT id, host, status, score, grade, created_at, duration_ms FROM scans ORDER BY created_at DESC LIMIT 100"),
@@ -137,6 +143,14 @@ final class AdminController
         $ok = isset($_SESSION['admin']) && (time() - (int) $_SESSION['admin']) < 8 * 3600;
         session_write_close();
         return $ok;
+    }
+
+    private function adminEmail(Request $request): string
+    {
+        Security::startSession($request);
+        $email = (string) ($_SESSION['admin_email'] ?? '');
+        session_write_close();
+        return $email;
     }
 
     private function checkForm(Request $request): bool

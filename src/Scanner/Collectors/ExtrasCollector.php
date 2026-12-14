@@ -108,7 +108,7 @@ final class ExtrasCollector implements Collector
     /** @return array<string,mixed> */
     private static function parseRobots(?string $body): array
     {
-        $out = ['found' => $body !== null, 'blocks_all' => false, 'sitemaps' => [], 'lines' => 0];
+        $out = ['found' => $body !== null, 'blocks_all' => false, 'sitemaps' => [], 'lines' => 0, 'blocked_bots' => []];
         if ($body === null) {
             return $out;
         }
@@ -157,6 +157,25 @@ final class ExtrasCollector implements Collector
             }
         }
         $out['blocks_all'] = $disallowRoot && !$hasAllow;
+        // Bots with their own group that fully disallows them (no Allow overrides).
+        foreach ($groups as $agent => $rules) {
+            if ($agent === '*') {
+                continue;
+            }
+            $blocked = false;
+            $allowed = false;
+            foreach ($rules as [$k, $v]) {
+                if ($k === 'disallow' && ($v === '/' || $v === '*')) {
+                    $blocked = true;
+                }
+                if ($k === 'allow' && $v !== '') {
+                    $allowed = true;
+                }
+            }
+            if ($blocked && !$allowed && count($out['blocked_bots']) < 80) {
+                $out['blocked_bots'][] = $agent;
+            }
+        }
         return $out;
     }
 

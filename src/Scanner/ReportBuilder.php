@@ -145,10 +145,19 @@ final class ReportBuilder
             'page' => $page === null ? null : [
                 'title' => $page['title'], 'meta_description' => $page['meta_description'], 'h1' => $page['h1'],
                 'lang' => $page['lang'], 'canonical' => $page['canonical'], 'viewport' => $page['viewport'],
+                'robots_meta' => $page['robots_meta'], 'charset' => $page['charset'], 'generator' => $page['generator'],
+                'twitter_card' => $page['twitter_card'],
                 'og' => $page['og'], 'images' => $page['images'], 'images_missing_alt' => $page['images_missing_alt'],
                 'scripts' => $page['scripts_external'], 'inline_scripts' => $page['scripts_inline'], 'stylesheets' => $page['stylesheets'],
                 'third_party_hosts' => $page['script_origins'], 'word_count' => $page['word_count'], 'links' => $page['links'],
                 'forms' => $page['forms'], 'json_ld' => $page['json_ld'],
+            ],
+            'dns' => $dns === null ? null : [
+                'a' => $dns['a'], 'aaaa' => $dns['aaaa'], 'cname' => $dns['cname_chain'], 'ns' => $dns['ns'], 'ns_ips' => $dns['ns_ips'],
+                'soa' => $dns['soa'], 'mx' => $dns['mx'],
+                'spf' => $dns['spf'], 'dmarc' => $dns['dmarc'], 'dkim' => $dns['dkim_selectors_found'], 'caa' => $dns['caa'],
+                'dnssec' => $dns['dnssec'], 'mta_sts' => $dns['mta_sts'] !== [], 'tls_rpt' => $dns['tls_rpt'] !== [], 'bimi' => $dns['bimi'],
+                'txt' => $dns['txt'],
             ],
             'dns' => $dns === null ? null : [
                 'a' => $dns['a'], 'aaaa' => $dns['aaaa'], 'cname' => $dns['cname_chain'], 'ns' => $dns['ns'], 'mx' => $dns['mx'],

@@ -54,6 +54,7 @@ final class App
         $r->get('/', [$pages, 'home']);
         $r->get('/about', [$pages, 'about']);
         $r->get('/r/{id}', [$pages, 'report']);
+        $r->get('/sitemap.xml', [$pages, 'sitemap']);
 
         $r->post('/api/scans', static fn (Request $q) => (new ScanController())->create($q));
         $r->get('/api/scans/{id}', static fn (Request $q) => (new ScanController())->show($q));

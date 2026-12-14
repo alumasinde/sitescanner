@@ -2,3 +2,5 @@ User-agent: *
 Disallow: /r/
 Disallow: /api/
 Disallow: /admin
+
+Sitemap: https://scan.albatechsolutions.co.ke/sitemap.xml

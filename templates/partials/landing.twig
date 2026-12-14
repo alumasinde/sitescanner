@@ -1,0 +1,60 @@
+{# Server-rendered landing content. The JS app replaces this with the same
+   markup on load; it exists so crawlers and no-JS visitors see real content. #}
+{% macro icon(name, cls) %}
+{% set paths = {
+  search: ['M21 21l-4.3-4.3', 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z'],
+  check: ['M20 6 9 17l-5-5'],
+  shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'],
+  lock: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
+  mail: ['M4 4h16v16H4z', 'm22 6-10 7L2 6'],
+  gauge: ['M12 14l4-4', 'M3.3 19a10 10 0 1 1 17.4 0'],
+  globe: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M2 12h20', 'M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20'],
+  wrench: ['M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L4 12l8-8z'],
+  zap: ['M13 2 3 14h9l-1 8 10-12h-9z'],
+  chevron: ['m6 9 6 6 6-6'],
+} %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"{% if cls %} class="{{ cls }}"{% endif %}>{% for d in paths[name]|default([]) %}<path d="{{ d }}"/>{% endfor %}</svg>
+{% endmacro %}
+{% import _self as i %}
+<div class="view">
+    <section class="hero">
+        <p class="eyebrow">Free · No sign-up · ~15 seconds</p>
+        <h1>Is your website <span>secure, fast and easy to find</span>?</h1>
+        <p class="hero__lead">Run a free website security check and SEO scan of your SSL certificate, security headers, email protection and speed. You get a clear grade and step-by-step fixes.</p>
+        <form class="scanbox" action="/" method="get" novalidate>
+            {{ i.icon('search', 'scanbox__icon') }}
+            <input type="text" name="url" inputmode="url" autocomplete="url" spellcheck="false" autocapitalize="off" placeholder="yourbusiness.co.ke" aria-label="Website address" required>
+            <button class="btn btn--primary" type="submit">{{ i.icon('shield') }}Scan website</button>
+        </form>
+    </section>
+    <section class="features" aria-label="What the free website checker tests">
+        {% for icon, title, text in page.landing.features %}
+        <div class="card feature">
+            <div class="feature__icon">{{ i.icon(icon) }}</div>
+            <h3>{{ title }}</h3>
+            <p>{{ text }}</p>
+        </div>
+        {% endfor %}
+    </section>
+    <section class="checks">
+        <h2>Everything the free website check covers</h2>
+        <p class="muted checks__lead">One address in, 60+ tests run. Here is what gets examined on every scan:</p>
+        <ul class="checks__grid">
+            {% for title, text in page.landing.checks %}
+            <li>
+                <span class="checks__icon">{{ i.icon('check') }}</span>
+                <div><strong>{{ title }}</strong><p>{{ text }}</p></div>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    <section class="faq">
+        <h2>Frequently asked questions</h2>
+        {% for q, a in page.landing.faq %}
+        <details class="faq__item">
+            <summary>{{ q }}<span class="faq__chev">{{ i.icon('chevron') }}</span></summary>
+            <p>{{ a }}</p>
+        </details>
+        {% endfor %}
+    </section>
+</div>

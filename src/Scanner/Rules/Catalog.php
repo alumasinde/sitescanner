@@ -621,6 +621,20 @@ final class Catalog
             'why' => 'Most customers browse on phones. A tap-to-call or WhatsApp link turns visits into enquiries.',
             'fix' => 'Add links like `<a href="tel:+254700000000">Call us</a>` and `<a href="https://wa.me/254700000000">WhatsApp us</a>`.',
         ],
+        'SEO-020' => [
+            'category' => 'seo', 'severity' => 'info',
+            'title' => 'Meta description length is not ideal',
+            'pass' => 'Meta description length is good',
+            'why' => 'Under ~70 characters it wastes the snippet space Google gives you; over ~160 it gets cut off, often mid-sentence.',
+            'fix' => 'Rewrite the meta description to 70–160 characters: what you offer, where, and one reason to click.',
+        ],
+        'SEO-021' => [
+            'category' => 'seo', 'severity' => 'info',
+            'title' => 'robots.txt blocks AI assistants',
+            'pass' => 'AI assistants can read the site',
+            'why' => 'More customers now ask ChatGPT, Claude, Perplexity or Gemini for recommendations. If your robots.txt blocks their crawlers, those assistants cannot read or mention your business.',
+            'fix' => 'If you want AI assistants to describe your site, remove the `Disallow: /` under their user-agent in robots.txt, or add `Allow: /`. Blocking them on purpose is fine too — this is a choice, not an error.',
+        ],
 
         // ---------------------------------------------------------------- Performance
         'PERF-001' => [
