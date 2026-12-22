@@ -107,4 +107,26 @@ final class PageAnalyzerTest extends TestCase
         $f = self::analyze('<html><head><title>Index of /backup</title></head><body><h1>Index of /backup</h1></body></html>');
         self::assertTrue($f['directory_listing']);
     }
+
+    public function testAccessibilityFacts(): void
+    {
+        $f = self::analyze();
+        self::assertFalse($f['main_landmark']);
+        self::assertFalse($f['skip_link']);
+        self::assertSame(['u'], $f['inputs_unlabeled']);
+        self::assertSame([], $f['links_unlabeled']);
+    }
+
+    public function testLabeledInputsLandmarkAndIconLinks(): void
+    {
+        $html = '<html><body><a href="#main">Skip</a><main>'
+            . '<form><label for="e">Email</label><input id="e" name="e" type="email"><input name="bare"><input type="hidden" name="h">'
+            . '<a href="/icon"><svg></svg></a><a href="/ok"><img src="/i.png" alt="icon"></a>'
+            . '</form></main></body></html>';
+        $f = self::analyze($html);
+        self::assertTrue($f['main_landmark']);
+        self::assertTrue($f['skip_link']);
+        self::assertSame(['bare'], $f['inputs_unlabeled']);
+        self::assertSame(['/icon'], $f['links_unlabeled']);
+    }
 }

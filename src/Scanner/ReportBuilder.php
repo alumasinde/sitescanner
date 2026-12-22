@@ -140,7 +140,7 @@ final class ReportBuilder
                 'time' => $http['final']['time'],
                 'headers' => $http['final']['headers'],
             ],
-            'cookies' => $http['cookies'] ?? [],
+            'cookies' => $http === null ? null : ($http['cookies'] ?? []),
             'tech' => $http['tech'] ?? [],
             'page' => $page === null ? null : [
                 'title' => $page['title'], 'meta_description' => $page['meta_description'], 'h1' => $page['h1'],
@@ -161,7 +161,7 @@ final class ReportBuilder
             ],
             'extras' => $extras === null ? null : [
                 'robots' => $extras['robots'], 'sitemap' => $extras['sitemap'], 'security_txt' => $extras['security_txt'],
-                'status_404' => $extras['status_404'], 'cors' => $extras['cors'],
+                'status_404' => $extras['status_404'], 'cors' => $extras['cors'], 'llms_txt' => $extras['llms_txt'] ?? false,
             ],
         ];
     }

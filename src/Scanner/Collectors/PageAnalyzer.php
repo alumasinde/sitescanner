@@ -57,6 +57,8 @@ final class PageAnalyzer
             'generator' => null, 'error_signatures' => [], 'default_page' => null,
             'directory_listing' => false, 'word_count' => 0, 'charset' => null,
             'script_srcs' => [], 'parse_ok' => false,
+            'inputs_unlabeled' => [], 'links_unlabeled' => [],
+            'main_landmark' => false, 'skip_link' => false,
         ];
         if (trim($html) === '') {
             return $facts;
@@ -155,6 +157,8 @@ final class PageAnalyzer
         if ($h1s->length > 0) {
             $facts['h1'] = $text($h1s->item(0)?->textContent, 150);
         }
+        $facts['main_landmark'] = $doc->getElementsByTagName('main')->length > 0
+            || $xp->query('//*[@role="main"]')->length > 0;
 
         foreach ($doc->getElementsByTagName('script') as $s) {
             /** @var DOMElement $s */
@@ -238,10 +242,52 @@ final class PageAnalyzer
             }
         }
 
+        // Form fields a screen reader cannot name: no <label for>, wrapping
+        // <label>, aria-label, aria-labelledby or title.
+        $labelFor = [];
+        foreach ($xp->query('//label[@for]') as $l) {
+            /** @var DOMElement $l */
+            $labelFor[trim($l->getAttribute('for'))] = true;
+        }
+        foreach (['input', 'select', 'textarea'] as $tag) {
+            foreach ($doc->getElementsByTagName($tag) as $in) {
+                /** @var DOMElement $in */
+                $type = strtolower($in->getAttribute('type') ?: 'text');
+                if ($tag === 'input' && in_array($type, ['hidden', 'submit', 'button', 'reset', 'image'], true)) {
+                    continue;
+                }
+                $id = trim($in->getAttribute('id'));
+                if (($id !== '' && isset($labelFor[$id]))
+                    || $in->hasAttribute('aria-label') || $in->hasAttribute('aria-labelledby') || $in->hasAttribute('title')
+                    || $xp->query('ancestor::label', $in)->length > 0) {
+                    continue;
+                }
+                $what = trim($in->getAttribute('name')) !== '' ? trim($in->getAttribute('name')) : ($id !== '' ? $id : ($tag === 'input' ? $type : $tag));
+                self::push($facts['inputs_unlabeled'], $what !== '' ? $what : $tag, 8);
+            }
+        }
+
         $social = [];
         foreach ($doc->getElementsByTagName('a') as $a) {
             /** @var DOMElement $a */
             $href = strtolower(trim($a->getAttribute('href')));
+            if (preg_match('/^#(?:main|maincontent|main-content|content|primary|skip)/', $href)) {
+                $facts['skip_link'] = true;
+            }
+            $named = trim($a->textContent) !== '' || trim($a->getAttribute('aria-label')) !== ''
+                || $a->hasAttribute('aria-labelledby') || trim($a->getAttribute('title')) !== '';
+            if (!$named) {
+                foreach ($a->getElementsByTagName('img') as $im) {
+                    /** @var DOMElement $im */
+                    if (trim($im->getAttribute('alt')) !== '') {
+                        $named = true;
+                        break;
+                    }
+                }
+            }
+            if (!$named) {
+                self::push($facts['links_unlabeled'], $href !== '' ? $href : '(no href)', 8);
+            }
             if (str_starts_with($href, 'tel:')) {
                 $facts['links']['tel']++;
             } elseif (str_starts_with($href, 'mailto:')) {

@@ -49,6 +49,7 @@ final class RuleEngine
                 $this->content($http);
                 $this->seo($http, $extras);
                 $this->performance($http);
+                $this->accessibility($http);
             }
         }
         if ($extras !== null) {
@@ -290,6 +291,8 @@ final class RuleEngine
     private function cookies(array $cookies): void
     {
         if ($cookies === []) {
+            // No cookies is a valid result, not "not checked": mark the category evaluated.
+            $this->pass('CK-000');
             return;
         }
         $noSecure = $noHttpOnly = $noSameSite = $prefix = [];
@@ -485,6 +488,26 @@ final class RuleEngine
         return $bytes >= 1_000_000 ? round($bytes / 1_000_000, 1) . ' MB' : round($bytes / 1000) . ' KB';
     }
 
+    // ------------------------------------------------------------------ Accessibility
+
+    /** @param array<string,mixed> $http */
+    private function accessibility(array $http): void
+    {
+        $page = $http['page'];
+        if ($page === null || !$page['parse_ok']) {
+            return;
+        }
+        $vp = strtolower((string) $page['viewport']);
+        $blocksZoom = $vp !== '' && (preg_match('/user-scalable\s*=\s*(?:no|0)\b/', $vp) === 1
+            || (preg_match('/maximum-scale\s*=\s*([0-9.]+)/', $vp, $m) === 1 && (float) $m[1] < 2.0));
+        $this->check($blocksZoom, 'ACC-001', $page['viewport'], $page['viewport']);
+        $this->check(($page['inputs_unlabeled'] ?? []) !== [], 'ACC-002', array_slice($page['inputs_unlabeled'] ?? [], 0, 8), null);
+        $unlabeledLinks = $page['links_unlabeled'] ?? [];
+        $this->check($unlabeledLinks !== [], 'ACC-003', array_slice($unlabeledLinks, 0, 8), null);
+        $landmark = ($page['main_landmark'] ?? false) || ($page['skip_link'] ?? false);
+        $this->check(!$landmark, 'ACC-004', null, ($page['skip_link'] ?? false) ? 'Skip-to-content link found' : '<main> landmark found');
+    }
+
     // ------------------------------------------------------------------ Extras
 
     /** @param array<string,mixed> $x */
@@ -502,6 +525,7 @@ final class RuleEngine
         if ($x['soft_404'] !== null) {
             $this->check($x['soft_404'], 'SEO-015', 'A random URL returned status 200', 'Random URL returned ' . $x['status_404']);
         }
+        $this->check(!($x['llms_txt'] ?? false), 'SEO-022', null, '/llms.txt');
         $c = $x['cors'];
         if ($c !== null) {
             if ($c['reflects'] && $c['credentials']) {

@@ -69,6 +69,11 @@ final class ExtrasCollector implements Collector
         $sec = $text($res['securitytxt'], ['text/plain']);
         $securityTxt = $sec !== null && preg_match('/^\s*Contact\s*:/mi', $sec) && !preg_match('/<html/i', $sec);
 
+        // llms.txt: a Markdown map of the site for AI assistants (llmstxt.org).
+        $llms = $text($res['llmstxt'], ['text/plain', 'text/markdown']);
+        $llmsTxt = $llms !== null && preg_match('/<html|<!doctype/i', substr($llms, 0, 500)) !== 1
+            && preg_match('/^#\s+\S/m', $llms) === 1;
+
         // Soft 404: a random path that returns 200.
         $p404 = $res['probe404']['final'];
         $soft404 = $p404 !== null && $p404['status'] === 200;
@@ -82,6 +87,7 @@ final class ExtrasCollector implements Collector
             'robots' => $robots + ['status' => $res['robots']['final']['status'] ?? null],
             'sitemap' => ['url' => $sitemapFound, 'from_robots' => $robots['sitemaps']],
             'security_txt' => $securityTxt,
+            'llms_txt' => $llmsTxt,
             'soft_404' => $p404 === null ? null : $soft404,
             'status_404' => $p404['status'] ?? null,
             'cors' => $cors,
@@ -99,6 +105,7 @@ final class ExtrasCollector implements Collector
             'sitemap_index' => ['url' => $base . '/sitemap_index.xml', 'maxBytes' => 16_000, 'maxHops' => 3],
             'wp_sitemap' => ['url' => $base . '/wp-sitemap.xml', 'maxBytes' => 16_000, 'maxHops' => 3],
             'securitytxt' => ['url' => $base . '/.well-known/security.txt', 'maxBytes' => 32_000, 'maxHops' => 3],
+            'llmstxt' => ['url' => $base . '/llms.txt', 'maxBytes' => 32_000, 'maxHops' => 3],
             'probe404' => ['url' => $base . '/albatech-check-' . $rand, 'maxBytes' => 8_000, 'maxHops' => 4],
             'cors' => ['url' => $base . '/', 'maxBytes' => 4_000, 'maxHops' => 4, 'headers' => ['Origin: ' . self::CORS_PROBE_ORIGIN]],
             'cors_null' => ['url' => $base . '/', 'maxBytes' => 4_000, 'maxHops' => 4, 'headers' => ['Origin: null']],

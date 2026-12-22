@@ -16,12 +16,13 @@ final class Catalog
         'tls' => ['label' => 'HTTPS & certificate', 'weight' => 20, 'group' => 'security'],
         'headers' => ['label' => 'Security headers', 'weight' => 15, 'group' => 'security'],
         'dns' => ['label' => 'DNS & email', 'weight' => 15, 'group' => 'security'],
-        'redirects' => ['label' => 'Redirects', 'weight' => 10, 'group' => 'security'],
+        'redirects' => ['label' => 'Redirects', 'weight' => 7, 'group' => 'security'],
         'content' => ['label' => 'Page content', 'weight' => 10, 'group' => 'security'],
-        'cookies' => ['label' => 'Cookies', 'weight' => 5, 'group' => 'security'],
-        'info' => ['label' => 'Information leaks', 'weight' => 5, 'group' => 'security'],
+        'cookies' => ['label' => 'Cookies', 'weight' => 4, 'group' => 'security'],
+        'info' => ['label' => 'Information leaks', 'weight' => 4, 'group' => 'security'],
         'seo' => ['label' => 'SEO & sharing', 'weight' => 10, 'group' => 'health'],
         'performance' => ['label' => 'Speed', 'weight' => 10, 'group' => 'health'],
+        'accessibility' => ['label' => 'Accessibility', 'weight' => 5, 'group' => 'health'],
     ];
 
     /** @return array<string,mixed>|null */
@@ -219,6 +220,13 @@ final class Catalog
         ],
 
         // ---------------------------------------------------------------- Cookies
+        'CK-000' => [
+            'category' => 'cookies', 'severity' => 'info',
+            'title' => 'Homepage sets cookies',
+            'pass' => 'Homepage sets no cookies',
+            'why' => 'Cookies can carry login sessions and tracking data, so every cookie a site sets needs the right Secure, HttpOnly and SameSite flags.',
+            'fix' => 'Nothing to do here: the homepage did not set any cookies during the scan. Cookies set by scripts, other pages or after login are outside this passive check.',
+        ],
         'CK-001' => [
             'category' => 'cookies', 'severity' => 'medium',
             'title' => 'Cookies without the Secure flag',
@@ -634,6 +642,43 @@ final class Catalog
             'pass' => 'AI assistants can read the site',
             'why' => 'More customers now ask ChatGPT, Claude, Perplexity or Gemini for recommendations. If your robots.txt blocks their crawlers, those assistants cannot read or mention your business.',
             'fix' => 'If you want AI assistants to describe your site, remove the `Disallow: /` under their user-agent in robots.txt, or add `Allow: /`. Blocking them on purpose is fine too — this is a choice, not an error.',
+        ],
+        'SEO-022' => [
+            'category' => 'seo', 'severity' => 'info',
+            'title' => 'No llms.txt for AI assistants',
+            'pass' => 'llms.txt is published',
+            'why' => 'llms.txt is a Markdown file that gives AI assistants a clean map of your site, like a sitemap for chatbots. Without it, AI tools have to guess which pages matter.',
+            'fix' => "Create /llms.txt at the site root:\n```\n# Acme Plumbers\n\n> 24/7 plumbing in Nairobi.\n\n## Pages\n- [Services](https://example.co.ke/services)\n- [Pricing](https://example.co.ke/pricing)\n- [Contact](https://example.co.ke/contact)\n```",
+        ],
+
+        // ---------------------------------------------------------------- Accessibility
+        'ACC-001' => [
+            'category' => 'accessibility', 'severity' => 'medium',
+            'title' => 'Page prevents pinch zoom',
+            'pass' => 'Visitors can zoom the page',
+            'why' => 'People with low vision zoom in to read. user-scalable=no or a low maximum-scale in the viewport tag stops phones from zooming, which is a WCAG failure.',
+            'fix' => 'In the viewport meta tag, remove `user-scalable=no` and any `maximum-scale` below 2. Recommended: `<meta name="viewport" content="width=device-width, initial-scale=1">`.',
+        ],
+        'ACC-002' => [
+            'category' => 'accessibility', 'severity' => 'medium',
+            'title' => 'Form fields without labels',
+            'pass' => 'Every form field has a label',
+            'why' => 'A screen reader cannot tell a blind visitor what an unlabeled field is for, and clicking a label does not focus the field for anyone else.',
+            'fix' => 'Give each input a `<label for="id">`, wrap it in a `<label>`, or add `aria-label` / `aria-labelledby`.',
+        ],
+        'ACC-003' => [
+            'category' => 'accessibility', 'severity' => 'low',
+            'title' => 'Links with no readable text',
+            'pass' => 'Every link has readable text or a label',
+            'why' => 'An icon-only or empty link announces nothing to a screen reader, so visitors cannot tell where it goes.',
+            'fix' => 'Add visible text, `aria-label="…"` or `title="…"` to icon-only links. If a link wraps only an image, give the image descriptive `alt` text.',
+        ],
+        'ACC-004' => [
+            'category' => 'accessibility', 'severity' => 'low',
+            'title' => 'No main landmark or skip link',
+            'pass' => 'Page has a main landmark or skip link',
+            'why' => 'Keyboard and screen-reader users have to tab through the whole menu on every page when there is no <main> landmark or "skip to content" link.',
+            'fix' => 'Wrap the main content in `<main>` and make the first link on the page something like `<a href="#main">Skip to content</a>`.',
         ],
 
         // ---------------------------------------------------------------- Performance

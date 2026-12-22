@@ -202,6 +202,8 @@ function loadTurnstile() {
       const s = document.createElement('script');
       s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__ssTurnstile';
       s.async = true;
+      s.onerror = () => resolve(null);
+      setTimeout(() => resolve(null), 12000); // blocked by ad blocker etc.
       document.head.append(s);
     });
   }
@@ -318,6 +320,7 @@ const STEP_META = {
 
 function ReportView(id) {
   let alive = true;
+  let reportDestroy = null;
   const el = h('div', { class: 'view' });
   let scan = cache.get(id) || (boot.scan && boot.scan.id === id ? boot.scan : null);
   if (boot.scan && boot.scan.id === id) boot.scan = null;
@@ -347,7 +350,9 @@ function ReportView(id) {
     cache.set(s.id, s);
     rememberScan(s);
     document.title = `${s.host} scored ${s.report.grade} (${s.report.score}/100) — ${boot.appName}`;
-    el.replaceChildren(Report(s));
+    const rep = Report(s);
+    reportDestroy = rep.destroy || null;
+    el.replaceChildren(rep.el);
   }
 
   async function runScan(initial) {
@@ -422,7 +427,7 @@ function ReportView(id) {
     }
   }
 
-  return { el, destroy() { alive = false; } };
+  return { el, destroy() { alive = false; reportDestroy?.(); } };
 }
 
 /* ------------------------------------------------------------------ Report rendering */
@@ -531,7 +536,80 @@ function Report(scan) {
     h('button', { class: 'btn btn--sm', type: 'button', onclick: async () => { await copyText(shareUrl); toast('Report link copied'); } }, icon('link'), 'Copy link'),
     h('button', { class: 'btn btn--sm', type: 'button', onclick: () => downloadJson(scan) }, icon('copy'), 'Download JSON'),
     h('button', { class: 'btn btn--sm', type: 'button', onclick: () => window.print() }, icon('printer'), 'Save PDF'),
-    h('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: (e) => rescan(scan, e.currentTarget) }, icon('refresh'), 'Scan again'));
+    h('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: (e) => rescan(e.currentTarget) }, icon('refresh'), 'Scan again'));
+
+  /* --- rescan needs a Turnstile token when the check is enabled, but the report
+     page has no form. Render the widget ahead of time in a card that stays
+     hidden unless the visitor has to interact with it. */
+  let tsWidget = null;
+  let tsToken = '';
+  let tsWaiter = null;
+  const tsBox = h('div', { class: 'turnstile' });
+  const verifyCard = h('div', { class: 'card rescan-verify', hidden: true },
+    h('p', null, 'One quick check that you are human, then the rescan starts.'),
+    tsBox);
+
+  if (boot.turnstileSiteKey) {
+    loadTurnstile().then((ts) => {
+      if (!ts || !tsBox.isConnected) return;
+      tsWidget = ts.render(tsBox, {
+        sitekey: boot.turnstileSiteKey,
+        appearance: 'interaction-only',
+        callback: (t) => {
+          if (tsWaiter) { const w = tsWaiter; tsWaiter = null; w(t); }
+          else tsToken = t;
+        },
+        'expired-callback': () => { tsToken = ''; },
+        'error-callback': () => { tsToken = ''; tsWaiter?.(''); },
+      });
+    });
+  }
+
+  function waitForToken() {
+    return new Promise((resolve) => {
+      const done = (tok) => { clearTimeout(timer); tsWaiter = null; resolve(tok); };
+      const timer = setTimeout(() => done(''), 60000);
+      tsWaiter = done;
+      loadTurnstile().then((ts) => {
+        if (!ts) { done(''); return; }
+        if (tsWidget !== null) ts.reset(tsWidget);
+      });
+    });
+  }
+
+  async function rescan(btn) {
+    btn.disabled = true;
+    const restore = () => { btn.disabled = false; btn.replaceChildren(icon('refresh'), 'Scan again'); };
+    try {
+      let token = '';
+      if (boot.turnstileSiteKey) {
+        token = tsToken;
+        tsToken = '';
+        if (token === '') {
+          verifyCard.hidden = false;
+          btn.replaceChildren(icon('loader', 'spin'), 'Verifying…');
+          token = await waitForToken();
+        }
+        if (token === '') {
+          restore();
+          toast('Complete the human check, then click "Scan again"');
+          return;
+        }
+      }
+      const res = await api('POST', '/api/scans', { url: scan.host, turnstile: token });
+      cache.set(res.scan.id, res.scan);
+      if (res.scan.id === scan.id) {
+        toast('Fresh results are available 10 minutes after each scan');
+        restore();
+        return;
+      }
+      navigate(`/r/${res.scan.id}`);
+    } catch (err) {
+      restore();
+      toast(err.message);
+      if (err.info?.code === 'captcha') verifyCard.hidden = false;
+    }
+  }
 
   /* --- at a glance: the key facts competitors put behind a paywall */
   const glance = [];
@@ -544,12 +622,13 @@ function Report(scan) {
   if (tf.response?.ip) glance.push(tf.response.ip);
   const glanceEl = glance.length ? h('p', { class: 'report__glance' }, glance.map((g, i) => [g, i < glance.length - 1 ? h('span', { class: 'sep' }, '·') : null])) : null;
 
-  return h('div', { class: 'report' },
+  const el = h('div', { class: 'report' },
     h('div', { class: 'report__top' },
       h('div', null, h('p', { class: 'eyebrow' }, 'Website report'), h('h1', { class: 'report__host' }, scan.host),
         h('p', { class: 'report__meta' }, `Scanned ${timeAgo(scan.created_at)}`, scan.duration_ms ? ` · took ${fmtMs(scan.duration_ms)}` : '', ` · scoring v${r.scoring_version}`),
         glanceEl),
       actions),
+    verifyCard,
     h('div', { class: 'overview' }, scorecard, cats),
     partial,
     issuesHead, listEl,
@@ -560,6 +639,7 @@ function Report(scan) {
       h('div', null, h('h2', null, 'Want this fixed for you?'), h('p', null, `${boot.company?.name || 'Our team'} can fix these ${plural(issues.length, 'issue')} on cPanel, VPS or Cloudflare. Usually the same week.`)),
       h('button', { class: 'btn', type: 'button', onclick: () => LeadModal(scan, issues.length) }, icon('message'), 'Get a free quote')) : null,
     h('p', { class: 'disclaimer' }, 'This is a passive, external check of what any visitor can see. It does not log in, attack or test hidden pages, so a high score does not guarantee the site is secure. Results are a snapshot at the time of the scan.'));
+  return { el, destroy() { if (window.turnstile && tsWidget !== null) window.turnstile.remove(tsWidget); } };
 }
 
 async function downloadJson(scan) {
@@ -573,23 +653,6 @@ async function downloadJson(scan) {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } catch (err) {
     toast(err.message);
-  }
-}
-
-async function rescan(scan, btn) {
-  btn.disabled = true;
-  try {
-    const res = await api('POST', '/api/scans', { url: scan.host });
-    cache.set(res.scan.id, res.scan);
-    if (res.scan.id === scan.id) {
-      toast('Fresh results are available 10 minutes after each scan');
-      btn.disabled = false;
-      return;
-    }
-    navigate(`/r/${res.scan.id}`);
-  } catch (err) {
-    toast(err.message);
-    btn.disabled = false;
   }
 }
 
@@ -757,6 +820,7 @@ function Details(facts) {
       facts.extras ? ['Sitemap', facts.extras.sitemap?.url || facts.extras.sitemap?.from_robots?.[0] || 'Not found'] : null,
       facts.extras ? ['404 handling', facts.extras.status_404 != null ? `Missing pages return ${facts.extras.status_404}` : '–'] : null,
       facts.extras ? ['security.txt', facts.extras.security_txt ? h('span', { class: 'yes' }, 'Published') : 'Not found'] : null,
+      facts.extras && 'llms_txt' in facts.extras ? ['llms.txt (AI assistants)', facts.extras.llms_txt ? h('span', { class: 'yes' }, 'Published') : 'Not found'] : null,
     ])]);
   }
   if (facts.tech?.length) {
@@ -765,12 +829,14 @@ function Details(facts) {
       h('div', { class: 'tech__cat' }, x.category, x.confidence !== 'confirmed' ? ` · ${x.confidence}` : ''),
       h('div', { class: 'muted mono', style: { fontSize: '.75rem', marginTop: '4px' } }, x.evidence))))]);
   }
-  if (facts.cookies?.length) {
-    tabs.push(['Cookies', () => h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+  if (facts.cookies) {
+    tabs.push(['Cookies', () => (facts.cookies.length === 0
+      ? h('p', { class: 'muted' }, 'The homepage did not set any cookies during the scan. Cookies added by scripts, other pages or after login are outside this passive check.')
+      : h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
       h('thead', null, h('tr', null, ['Name', 'Secure', 'HttpOnly', 'SameSite', 'Lifetime'].map((x) => h('th', null, x)))),
       h('tbody', null, facts.cookies.map((c) => h('tr', null,
         h('td', { class: 'mono' }, c.name), h('td', null, yesNo(c.secure)), h('td', null, yesNo(c.httponly)),
-        h('td', null, c.samesite || '–'), h('td', null, c.persistent ? 'Persistent' : 'Session'))))))]);
+        h('td', null, c.samesite || '–'), h('td', null, c.persistent ? 'Persistent' : 'Session')))))))]);
   }
   if (!tabs.length) return h('p', { class: 'muted' }, 'No technical details available.');
 
@@ -875,6 +941,8 @@ function AboutView() {
         h('li', null, 'Page content: mixed content, insecure forms, third-party scripts, error messages, outdated jQuery'),
         h('li', null, 'DNS & email: SPF, DMARC, DKIM, DNSSEC, CAA, MTA-STS'),
         h('li', null, 'SEO & sharing: title, description, mobile viewport, noindex, robots.txt, sitemap, link previews'),
+        h('li', null, 'Accessibility basics: pinch zoom, form labels, link text and a main landmark for screen readers'),
+        h('li', null, 'AI assistants: whether robots.txt blocks AI crawlers (ChatGPT, Claude, Perplexity) and whether llms.txt is published'),
         h('li', null, 'Speed basics: server response time, compression, HTTP/2, page weight')),
       h('h2', null, 'What we never do'),
       h('p', null, 'The scanner is passive. It loads the homepage and a few public, well-known files (robots.txt, sitemap.xml, security.txt). It does not log in, submit forms, guess passwords, probe for hidden files or run attacks. A scan sends roughly 15 requests.'),

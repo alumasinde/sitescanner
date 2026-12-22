@@ -66,6 +66,8 @@ final class RuleEngineTest extends TestCase
             'links' => ['tel' => 1, 'whatsapp' => 1, 'mailto' => 0, 'social' => []],
             'generator' => 'WordPress', 'error_signatures' => [], 'default_page' => null,
             'directory_listing' => false, 'word_count' => 300, 'charset' => 'utf-8',
+            'inputs_unlabeled' => [], 'links_unlabeled' => [],
+            'main_landmark' => true, 'skip_link' => false,
         ];
 
         return [
@@ -95,7 +97,7 @@ final class RuleEngineTest extends TestCase
                 'security_txt' => true,
                 'robots' => ['found' => true, 'blocks_all' => false, 'sitemaps' => ['https://example.co.ke/sitemap.xml'], 'lines' => 6, 'blocked_bots' => [], 'status' => 200],
                 'sitemap' => ['url' => 'https://example.co.ke/sitemap.xml', 'from_robots' => ['https://example.co.ke/sitemap.xml']],
-                'soft_404' => false, 'status_404' => 404,
+                'soft_404' => false, 'status_404' => 404, 'llms_txt' => true,
                 'cors' => ['reflects' => false, 'credentials' => false, 'wildcard' => false],
                 'cors_null' => ['reflects' => false, 'credentials' => false],
             ],
@@ -239,6 +241,13 @@ final class RuleEngineTest extends TestCase
         self::assertSame('fail', self::evaluate($obs)['CK-004']['status']);
     }
 
+    public function testNoCookiesStillEvaluatesCategory(): void
+    {
+        // A site that sets no cookies should show Cookies as checked, not "Not checked".
+        $f = self::evaluate(self::cleanObs());
+        self::assertSame('pass', $f['CK-000']['status']);
+    }
+
     // ------------------------------------------------------------- SEO
 
     public function testMetaDescriptionLength(): void
@@ -279,6 +288,46 @@ final class RuleEngineTest extends TestCase
         $obs = self::cleanObs();
         $obs['extras']['robots']['blocks_all'] = true;
         self::assertSame('fail', self::evaluate($obs)['SEO-008']['status']);
+    }
+
+    public function testMissingLlmsTxt(): void
+    {
+        $obs = self::cleanObs();
+        $obs['extras']['llms_txt'] = false;
+        self::assertSame('fail', self::evaluate($obs)['SEO-022']['status']);
+    }
+
+    // ------------------------------------------------------------- Accessibility
+
+    public function testViewportBlockingZoom(): void
+    {
+        $obs = self::cleanObs();
+        $obs['http']['page']['viewport'] = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
+        self::assertSame('fail', self::evaluate($obs)['ACC-001']['status']);
+
+        $obs = self::cleanObs();
+        $obs['http']['page']['viewport'] = 'width=device-width, maximum-scale=1.5';
+        self::assertSame('fail', self::evaluate($obs)['ACC-001']['status']);
+    }
+
+    public function testUnlabeledInputsAndLinks(): void
+    {
+        $obs = self::cleanObs();
+        $obs['http']['page']['inputs_unlabeled'] = ['email', 'phone'];
+        $obs['http']['page']['links_unlabeled'] = ['https://example.co.ke/icon'];
+        $f = self::evaluate($obs);
+        self::assertSame('fail', $f['ACC-002']['status']);
+        self::assertSame('fail', $f['ACC-003']['status']);
+    }
+
+    public function testNoMainLandmarkOrSkipLink(): void
+    {
+        $obs = self::cleanObs();
+        $obs['http']['page']['main_landmark'] = false;
+        self::assertSame('fail', self::evaluate($obs)['ACC-004']['status']);
+
+        $obs['http']['page']['skip_link'] = true;
+        self::assertSame('pass', self::evaluate($obs)['ACC-004']['status']);
     }
 
     public function testMissingTitleAndNoindex(): void

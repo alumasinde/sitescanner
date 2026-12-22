@@ -115,6 +115,10 @@ img, svg { display: block; max-width: 100%; }
 .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .chip .count { font-weight: 700; }
 .turnstile { display: flex; justify-content: center; margin-top: 16px; min-height: 0; }
+.rescan-verify { margin-bottom: 20px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.rescan-verify[hidden] { display: none; }
+.rescan-verify p { margin: 0; }
+.rescan-verify .turnstile { margin-top: 0; }
 
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; padding: 40px 0 24px; }
 .feature { padding: 22px; }
